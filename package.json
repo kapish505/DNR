@@ -1,0 +1,46 @@
+{
+  "name": "do-not-resurrect",
+  "version": "0.1.0",
+  "description": "An afterlife consent layer for AI - Kiroween 2026 Hackathon",
+  "private": true,
+  "workspaces": [
+    "web",
+    "mcp-server"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=web",
+    "dev:mcp": "npm run dev --workspace=mcp-server",
+    "build:web": "npm run build --workspace=web",
+    "build:mcp": "npm run build --workspace=mcp-server",
+    "build:contracts": "cd contracts && forge build",
+    "test:web": "npm run test --workspace=web",
+    "test:mcp": "npm run test --workspace=mcp-server",
+    "test:contracts": "cd contracts && forge test",
+    "test:all": "npm run test:contracts && npm run test:web && npm run test:mcp",
+    "lint": "npm run lint --workspaces",
+    "clean": "npm run clean --workspaces && cd contracts && forge clean"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/dnr.git"
+  },
+  "keywords": [
+    "ai",
+    "consent",
+    "afterlife",
+    "blockchain",
+    "ethereum",
+    "base",
+    "lit-protocol",
+    "mcp",
+    "kiroween"
+  ],
+  "author": "DNR Contributors",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "shadcn": "^4.23.0"
+  }
+}
