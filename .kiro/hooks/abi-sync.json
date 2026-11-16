@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "ABI Sync",
+      "trigger": "PostFileSave",
+      "description": "Regenerate ABIs when contract source files change",
+      "matcher": "contracts/src/.*\\.sol$",
+      "action": {
+        "type": "command",
+        "command": "cd contracts && forge build && cd ../web && bun run generate-abis && cd ../mcp-server && bun run generate-abis",
+        "timeout": 60
+      }
+    }
+  ]
+}

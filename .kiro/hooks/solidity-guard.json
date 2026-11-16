@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Solidity Guard",
+      "trigger": "PostFileSave",
+      "description": "Format and test Solidity files on save",
+      "matcher": "contracts/.*\\.sol$",
+      "action": {
+        "type": "command",
+        "command": "cd contracts && forge fmt && forge test -vvv || (echo \"❌ Forge test failed\" && exit 1)",
+        "timeout": 120
+      }
+    }
+  ]
+}

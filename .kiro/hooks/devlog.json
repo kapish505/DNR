@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Devlog",
+      "trigger": "Stop",
+      "description": "Append development log entry on completion",
+      "action": {
+        "type": "command",
+        "command": "node -e \"const fs = require('fs'); const date = new Date().toISOString().split('T')[0]; const input = JSON.parse(fs.readFileSync(0, 'utf-8')); const feature = input.trigger === 'PostTaskExec' ? 'spec' : 'vibe'; const taskId = input.taskId || 'N/A'; const files = input.modifiedFiles ? input.modifiedFiles.join(', ') : 'unknown'; const entry = \\`\\n## \\${date}\\n- **Feature**: \\${feature}\\n- **Task**: \\${taskId}\\n- **Files**: \\${files}\\n\\`; fs.appendFileSync('docs/DEVLOG.md', entry);\"",
+        "timeout": 10
+      }
+    }
+  ]
+}
