@@ -1,0 +1,6 @@
+# Contracts directory structure
+# - src/: Solidity source files
+# - test/: Test files
+# - script/: Deployment scripts
+# - lib/: Dependencies (OpenZeppelin, forge-std)
+# - out/: Build artifacts (ABI, bytecode)
