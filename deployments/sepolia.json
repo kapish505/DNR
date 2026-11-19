@@ -1,0 +1,11 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "timestamp": 1795295388,
+  "deployer": "0x8Fcf46291F12Ab11D5616A845f939d8c3dB0EdD5",
+  "contracts": {
+    "ConsentToken": "0xD16844671A58F1c9324E30C2B2d3a9C4000f1E57",
+    "SummoningPass": "0xEcCcECbAa16938e2576B0593fb74abBeeB58082C"
+  },
+  "notes": "SummoningPass redeployed at block 12184774 to add hasValidPass (vault condition). Previous SummoningPass 0x49C016d41Bc8834085b6Abb8f0bd0529E2574D28 is retired."
+}
