@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Do Not Resurrect">
+  <rect width="64" height="64" rx="12" fill="#0B0B0D"/>
+  <path d="M18 54V26a14 14 0 0 1 28 0v28z" fill="none" stroke="#E7E1D6" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M12 54h40" stroke="#E7E1D6" stroke-width="3" stroke-linecap="round"/>
+  <text x="32" y="42" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-weight="700" fill="#E7E1D6" letter-spacing="1">DNR</text>
+  <path d="M32 13c2.2 2.4 2.8 4.3 1.7 6a2.1 2.1 0 0 1-3.4 0c-1.1-1.7-.5-3.6 1.7-6z" fill="#E8A33D"/>
+</svg>

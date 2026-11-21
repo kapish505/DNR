@@ -1,0 +1,219 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Do Not Resurrect: a mortuary registry by candlelight.
+ * Stone, bone, and one accent (candle amber). Spooky details must signal state.
+ */
+
+@layer base {
+  :root {
+    --radius: 0.625rem;
+
+    /* shadcn tokens in HSL, mapped to the palette */
+    --background: 240 8% 5%; /* stone #0B0B0D */
+    --foreground: 39 27% 87%; /* bone #E7E1D6 */
+    --card: 30 6% 7.5%;
+    --card-foreground: 39 27% 87%;
+    --popover: 30 6% 8%;
+    --popover-foreground: 39 27% 87%;
+    --primary: 36 79% 57%; /* amber #E8A33D */
+    --primary-foreground: 240 8% 5%;
+    --secondary: 30 6% 12%;
+    --secondary-foreground: 39 27% 87%;
+    --muted: 30 6% 11%;
+    --muted-foreground: 37 12% 62%;
+    --accent: 30 8% 14%;
+    --accent-foreground: 39 27% 92%;
+    --destructive: 37 10% 55%; /* ash, not red: one accent only */
+    --destructive-foreground: 240 8% 5%;
+    --border: 30 7% 16%;
+    --input: 30 7% 18%;
+    --ring: 36 79% 57%;
+
+    --amber-rgb: 232 163 61;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-medium;
+  }
+
+
+  ::selection {
+    background: rgb(var(--amber-rgb) / 0.35);
+    color: #f3efe8;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-primary ring-offset-2 ring-offset-background;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0b0b0d;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #2a2723;
+    border-radius: 999px;
+    border: 2px solid #0b0b0d;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #4a4640;
+  }
+}
+
+@layer components {
+  /* Buttons: solid surfaces and a hairline, no glow. One easing curve for every state change. */
+  .btn {
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-medium active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45;
+    transition-property: color, background-color, border-color, transform;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .btn-primary {
+    @apply btn bg-bone text-stone hover:bg-ash-50;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+  }
+  .btn-secondary {
+    @apply btn border border-bone/10 bg-ash-800 text-bone hover:border-bone/20 hover:bg-[#262421];
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  }
+  .btn-danger {
+    @apply btn border border-bone/15 bg-ash-800 text-bone hover:border-bone/30;
+  }
+
+  .card {
+    @apply relative rounded-2xl border border-bone/[0.08] bg-ash-900 p-6;
+  }
+
+  .input {
+    @apply w-full rounded-lg border border-bone/10 bg-ash-800 px-4 py-2.5 text-bone placeholder:text-ash-400 transition-colors duration-150 focus:border-bone/30 focus:outline-none;
+  }
+
+  .label {
+    @apply mb-2 block text-sm font-medium text-ash-200;
+  }
+
+  /* Section and context labels: quiet secondary text, sentence case */
+  .eyebrow {
+    @apply text-sm text-ash-400;
+  }
+
+  /* State badges: shape + text + tone, never colour alone */
+  .badge-alive,
+  .badge-deceased,
+  .badge-summoned,
+  .badge-revoked {
+    @apply inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium;
+  }
+  .badge-alive {
+    @apply border-amber/30 bg-amber/10 text-amber;
+  }
+  .badge-summoned {
+    @apply border-amber/40 bg-amber/15 text-amber;
+  }
+  .badge-deceased {
+    @apply border-bone/20 bg-bone/5 text-bone;
+  }
+  .badge-revoked {
+    @apply border-bone/10 bg-ash-800 text-ash-400 line-through decoration-ash-400/70;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* The one amber phrase on a screen. Colour only, no glow. */
+  .text-ember {
+    color: #e8a33d;
+  }
+
+  .rule-engraved {
+    @apply h-px w-full bg-bone/10;
+  }
+}
+
+@layer utilities {
+  .mask-fade-b {
+    mask-image: linear-gradient(to bottom, black 70%, transparent);
+  }
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+      opacity 400ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .reveal[data-shown='true'] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Reduced motion: keep every state visible, remove the movement */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Witching hour (00:00 to 00:59 local): the candles burn low */
+html[data-witching] body {
+  filter: saturate(0.85) brightness(0.94);
+}
+
+/* Thirteen knocks: the page shudders once */
+html[data-knocked] main {
+  animation: tremble 0.18s linear 6;
+}
+@keyframes tremble {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  25% { transform: translateX(-2px) rotate(-0.3deg); }
+  75% { transform: translateX(2px) rotate(0.3deg); }
+}
+
+/* Cormorant's old-style figures make "0" read as "o" and "1" as "I": use lining figures */
+.font-display,
+h1,
+h2,
+h3 {
+  font-variant-numeric: lining-nums proportional-nums;
+}
+
+/* Embedded in the /demo split view: no site chrome */
+html[data-embedded] [data-site-header],
+html[data-embedded] [data-site-footer] {
+  display: none;
+}
+html[data-embedded] .shell-pad {
+  padding-top: 0;
+}
