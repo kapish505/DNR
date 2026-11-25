@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    name: Contracts (Foundry)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: foundry-rs/foundry-toolchain@v1
+
+      # foundry.toml lives at the repo root
+      - name: Unit, fuzz and invariant tests
+        run: forge test -vvv
+
+      - name: Coverage (at least 70%)
+        run: |
+          COVERAGE=$(forge coverage --report summary | grep "Total" | awk '{print $4}' | tr -d '%')
+          echo "Coverage: $COVERAGE%"
+          if (( $(echo "$COVERAGE < 70" | bc -l) )); then
+            echo "Coverage below 70%"
+            exit 1
+          fi
+
+  typescript:
+    name: Web and MCP server
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      # One Bun workspace install for web and mcp-server
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: MCP server build and tests
+        working-directory: mcp-server
+        run: |
+          bun run build
+          bunx vitest run
+
+      # Generated ABIs are committed, so no Foundry is needed here.
+      - name: Web unit tests
+        working-directory: web
+        run: bunx vitest run
+
+      - name: Web build
+        working-directory: web
+        run: bun run build
+        env:
+          NEXT_PUBLIC_RPC_URL: https://ethereum-sepolia-rpc.publicnode.com
+          NEXT_PUBLIC_CONSENT_TOKEN_ADDRESS: '0xD16844671A58F1c9324E30C2B2d3a9C4000f1E57'
+          NEXT_PUBLIC_SUMMONING_PASS_ADDRESS: '0xEcCcECbAa16938e2576B0593fb74abBeeB58082C'
+          NEXT_PUBLIC_DEPLOY_BLOCK: '12184346'
+
+      # API contract tests against the deployed Sepolia contracts (no login needed)
+      - name: Playwright API tests
+        working-directory: web
+        run: |
+          bunx playwright install --with-deps chromium
+          bun run start &
+          bunx wait-on http://localhost:3000/api/vault/health --timeout 120000
+          E2E_BASE_URL=http://localhost:3000 bunx playwright test tests/api.spec.ts --project=desktop
+        env:
+          NEXT_PUBLIC_RPC_URL: https://ethereum-sepolia-rpc.publicnode.com
+          NEXT_PUBLIC_CONSENT_TOKEN_ADDRESS: '0xD16844671A58F1c9324E30C2B2d3a9C4000f1E57'
+          NEXT_PUBLIC_SUMMONING_PASS_ADDRESS: '0xEcCcECbAa16938e2576B0593fb74abBeeB58082C'
