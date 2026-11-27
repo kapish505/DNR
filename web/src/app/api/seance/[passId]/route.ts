@@ -1,10 +1,10 @@
-import { BedrockRuntimeClient, ConverseStreamCommand } from '@aws-sdk/client-bedrock-runtime'
 import { NextRequest, NextResponse } from 'next/server'
 import { createPublicClient, http, Address, recoverMessageAddress, keccak256, toHex } from 'viem'
 import { chain, rpcUrl } from '@/lib/chain'
 import { z } from 'zod'
 import { summoningPassAbi } from '@/generated/abis'
 import { issueSessionToken, verifySessionToken } from '@/lib/sessionToken'
+import { streamPersona, personaConfigured, PersonaNotConfiguredError, type Turn } from '@/lib/persona'
 
 // Vercel Hobby allows up to 60s; the default 10s is too short for this route
 export const maxDuration = 60
@@ -174,7 +174,7 @@ export async function POST(req: NextRequest, { params }: { params: { passId: str
       )
     }
 
-    // Build system prompt for Bedrock (in system field, NOT as user message)
+    // System prompt (sent as the model's system instruction, not as a user message)
     const systemPrompt = `You are a synthetic recreation of a person, consented under Summoning Pass #${passId}.
 
 ${
@@ -193,98 +193,49 @@ IMPORTANT RULES:
 - Every response MUST end with: "— Synthetic recreation, consented under Pass #${passId}"
 - If the pass is revoked mid-conversation, you will stop immediately.`
 
-    const modelId = process.env.BEDROCK_MODEL_ID
-    if (!modelId || !process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY) {
+    if (!personaConfigured()) {
       return NextResponse.json(
-        {
-          error: 'persona_not_configured',
-          message: 'Set BEDROCK_MODEL_ID, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY to summon the persona',
-        },
+        { error: 'persona_not_configured', message: new PersonaNotConfiguredError().message },
         { status: 503 }
       )
     }
 
-    const bedrock = new BedrockRuntimeClient({
-      region: process.env.AWS_BEDROCK_REGION || 'us-east-1',
-      credentials: {
-        accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
-        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
-      },
-    })
-
-
-    // Converse requires the conversation to start with a user turn
+    // The conversation must start with a user turn
     const firstUser = messages.findIndex((m) => m.role === 'user')
-    const conversation = firstUser === -1 ? [] : messages.slice(firstUser)
+    const conversation: Turn[] = (firstUser === -1 ? [] : messages.slice(firstUser)).map((m) => ({
+      role: m.role,
+      text: m.content.map((c) => c.text).join(''),
+    }))
     if (conversation.length === 0) {
       return NextResponse.json({ error: 'validation_error', message: 'No user message to answer' }, { status: 400 })
     }
 
-    const command = new ConverseStreamCommand({
-      modelId,
-      messages: conversation,
-      system: [{ text: systemPrompt }], // System prompt in proper field
-      inferenceConfig: {
-        maxTokens: 1000,
-        temperature: 0.7,
-      },
-    })
-
-    // Stream response with time-based pass validity checks
+    // Stream the reply, re-checking the pass on-chain every 2 seconds
     const encoder = new TextEncoder()
+    const send = (controller: ReadableStreamDefaultController, data: unknown) =>
+      controller.enqueue(encoder.encode('data: ' + (typeof data === 'string' ? data : JSON.stringify(data)) + '\n\n'))
     let lastValidityCheck = Date.now()
 
     const stream = new ReadableStream({
       async start(controller) {
         try {
-          const response = await bedrock.send(command)
-
-          for await (const event of response.stream!) {
-            // Check pass validity every 2 seconds
+          for await (const text of streamPersona(systemPrompt, conversation)) {
             const now = Date.now()
             if (now - lastValidityCheck >= VALIDITY_CHECK_INTERVAL_MS) {
-              const stillValid = await verifyPass(passId)
-              if (!stillValid.valid) {
-                // Fetch revoke transaction if possible (simplified - would need event watching)
-                controller.enqueue(
-                  encoder.encode(
-                    'data: ' +
-                      JSON.stringify({
-                        type: 'revoked',
-                        message: 'Pass revoked or expired during conversation',
-                        revokeHash: '0x0', // In production: fetch from event logs
-                      }) +
-                      '\n\n'
-                  )
-                )
+              lastValidityCheck = now
+              if (!(await verifyPass(passId)).valid) {
+                send(controller, { type: 'revoked', message: 'Pass revoked or expired during the conversation' })
                 controller.close()
                 return
               }
-              lastValidityCheck = now
             }
-
-            if (event.contentBlockDelta?.delta?.text) {
-              const text = event.contentBlockDelta.delta.text
-              controller.enqueue(encoder.encode('data: ' + JSON.stringify({ type: 'text', text }) + '\n\n'))
-            }
-
-            if (event.messageStop) {
-              controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-              controller.close()
-            }
+            send(controller, { type: 'text', text })
           }
+          send(controller, '[DONE]')
+          controller.close()
         } catch (error) {
-          console.error('Bedrock streaming error:', error)
-          controller.enqueue(
-            encoder.encode(
-              'data: ' +
-                JSON.stringify({
-                  type: 'error',
-                  message: error instanceof Error ? error.message : 'Unknown error',
-                }) +
-                '\n\n'
-            )
-          )
+          console.error('Persona streaming error:', error)
+          send(controller, { type: 'error', message: error instanceof Error ? error.message : 'Unknown error' })
           controller.close()
         }
       },

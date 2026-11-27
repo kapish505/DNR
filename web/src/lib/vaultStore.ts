@@ -1,8 +1,12 @@
-import { S3Client, PutObjectCommand, GetObjectCommand, NoSuchKey } from '@aws-sdk/client-s3'
-
 /**
- * S3 storage for sealed memories. Only AES-256-GCM ciphertext and a manifest are
+ * Storage for sealed memories: Supabase Storage (free tier, no card), over its
+ * REST API with plain fetch. Only AES-256-GCM ciphertext and a manifest are
  * stored; keys live in Lighthouse Kavach and plaintext never reaches the server.
+ *
+ * Settings (server only):
+ *   SUPABASE_URL          https://<project>.supabase.co
+ *   SUPABASE_SECRET_KEY   secret key (sb_secret_…) or legacy service_role key
+ *   SUPABASE_BUCKET       a private bucket, e.g. "vault"
  *
  * Layout:
  *   consent-{tokenId}/scope-{scope}/data.enc       ciphertext
@@ -29,48 +33,51 @@ export class VaultNotConfiguredError extends Error {
   }
 }
 
-let client: S3Client | null = null
+const isSet = (v?: string) => !!v && !v.startsWith('your-')
 
 function getConfig() {
-  const bucket = process.env.AWS_S3_BUCKET
-  const region = process.env.AWS_S3_REGION || process.env.AWS_REGION
-  const accessKeyId = process.env.AWS_ACCESS_KEY_ID
-  const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY
+  const url = process.env.SUPABASE_URL
+  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+  const bucket = process.env.SUPABASE_BUCKET
   const missing = [
-    (!bucket || bucket.startsWith('your-')) && 'AWS_S3_BUCKET',
-    !region && 'AWS_S3_REGION',
-    (!accessKeyId || accessKeyId.startsWith('your-')) && 'AWS_ACCESS_KEY_ID',
-    (!secretAccessKey || secretAccessKey.startsWith('your-')) && 'AWS_SECRET_ACCESS_KEY',
+    !isSet(url) && 'SUPABASE_URL',
+    !isSet(key) && 'SUPABASE_SECRET_KEY',
+    !isSet(bucket) && 'SUPABASE_BUCKET',
   ].filter(Boolean) as string[]
   if (missing.length) throw new VaultNotConfiguredError(missing)
-  return { bucket: bucket!, region: region!, accessKeyId: accessKeyId!, secretAccessKey: secretAccessKey! }
+  return { url: url!.replace(/\/$/, ''), key: key!, bucket: bucket! }
 }
 
-function s3() {
-  const cfg = getConfig()
-  client ??= new S3Client({
-    region: cfg.region,
-    credentials: { accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey },
-  })
-  return { client, bucket: cfg.bucket }
+/** New secret keys go in `apikey` only; legacy service_role JWTs also go in Authorization. */
+function authHeaders(key: string): Record<string, string> {
+  return key.startsWith('sb_') ? { apikey: key } : { apikey: key, Authorization: `Bearer ${key}` }
 }
 
 const prefix = (tokenId: string, scope: string) => `consent-${tokenId}/scope-${scope.toLowerCase()}`
 
-async function put(key: string, body: Uint8Array | string, contentType: string) {
-  const { client, bucket } = s3()
-  await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType }))
+async function put(path: string, body: Uint8Array | string, contentType: string) {
+  const { url, key, bucket } = getConfig()
+  const res = await fetch(`${url}/storage/v1/object/${bucket}/${path}`, {
+    method: 'POST',
+    headers: { ...authHeaders(key), 'Content-Type': contentType, 'x-upsert': 'true' },
+    body: typeof body === 'string' ? body : new Uint8Array(body),
+  })
+  if (!res.ok) {
+    throw new Error(`Supabase upload failed (${res.status}): ${(await res.text()).slice(0, 200)}`)
+  }
 }
 
-async function get(key: string): Promise<Uint8Array | null> {
-  const { client, bucket } = s3()
-  try {
-    const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }))
-    return res.Body ? await res.Body.transformToByteArray() : null
-  } catch (error) {
-    if (error instanceof NoSuchKey) return null
-    throw error
-  }
+async function get(path: string): Promise<Uint8Array | null> {
+  const { url, key, bucket } = getConfig()
+  const res = await fetch(`${url}/storage/v1/object/authenticated/${bucket}/${path}`, {
+    headers: authHeaders(key),
+    cache: 'no-store',
+  })
+  if (res.ok) return new Uint8Array(await res.arrayBuffer())
+  const text = await res.text().catch(() => '')
+  // Supabase reports a missing object as 404, or as 400 with "not_found" in the body
+  if (res.status === 404 || /not.?found/i.test(text)) return null
+  throw new Error(`Supabase download failed (${res.status}): ${text.slice(0, 200)}`)
 }
 
 export async function putSealed(ciphertext: Uint8Array, manifest: SealManifest) {
@@ -87,5 +94,5 @@ export async function getSealed(
   const p = prefix(tokenId, scope)
   const [ciphertext, manifest] = await Promise.all([get(`${p}/data.enc`), get(`${p}/manifest.json`)])
   if (!ciphertext || !manifest) return null
-  return { ciphertext, manifest: JSON.parse(Buffer.from(manifest).toString('utf-8')) as SealManifest }
+  return { ciphertext, manifest: JSON.parse(new TextDecoder().decode(manifest)) as SealManifest }
 }

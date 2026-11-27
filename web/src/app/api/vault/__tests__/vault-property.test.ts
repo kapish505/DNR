@@ -4,7 +4,7 @@ import { privateKeyToAccount, generatePrivateKey } from 'viem/accounts'
 /**
  * Property: /api/vault/sealed returns ciphertext IF AND ONLY IF
  *   the pass is valid (isValid) AND the signer is the pass grantee AND the scope is on the pass.
- * Runs the real route with the chain and S3 mocked, over random combinations.
+ * Runs the real route with the chain and storage mocked, over random combinations.
  * (The key itself is gated again by Kavach's on-chain hasValidPass check, verified live.)
  */
 

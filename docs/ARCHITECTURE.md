@@ -57,7 +57,7 @@ Do Not Resurrect is a consent-layer system composed of four main components:
                 └───────────┬───────────┘
                             │
                 ┌───────────▼───────────┐
-                │  AWS S3 (Encrypted)   │
+                │ Supabase (Encrypted)  │
                 │  Ciphertext Storage   │
                 │  - Scoped by rules    │
                 │  - PKP-encrypted      │
@@ -88,7 +88,7 @@ User → Web UI → Privy Auth → Wallet Created
                       User Uploads Encrypted Files
                                     │
                                     ▼
-                        Files Stored in S3
+                        Files Stored in Supabase
 ```
 
 ## Data Flow: Death Attestation
@@ -160,7 +160,7 @@ Execute Lit Action (PKP)
 Return Data Key to Grantee
         │
         ▼
-Download Encrypted Files from S3
+Download Encrypted Files from Supabase
         │
         ▼
 Decrypt Locally with Data Key
@@ -280,7 +280,7 @@ Access Request
 - [ ] Deploy SummoningPass.sol to Ethereum Sepolia
 - [ ] Fund faucet wallet with testnet ETH
 - [ ] Configure Privy app and get credentials
-- [ ] Set up AWS S3 bucket with encryption
+- [x] Set up a private Supabase Storage bucket for ciphertext
 - [ ] Configure Lit Protocol PKP minting
 - [ ] Deploy VaultGate API to cloud provider
 - [ ] Build and deploy Next.js web app
@@ -296,5 +296,5 @@ Access Request
 - Mainnet deployment with governance
 - Voice cloning/TTS integration
 - Mobile app (React Native)
-- IPFS as alternative to S3
+- IPFS as alternative to Supabase Storage
 - ZK proofs for privacy-preserving attestation

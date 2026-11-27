@@ -71,24 +71,24 @@ graph TB
     end
 
     subgraph "Storage"
-        S3[AWS S3<br/>Encrypted Memories]
+        Store[Supabase Storage<br/>Encrypted Memories]
     end
 
     subgraph "AI Layer"
         MCP[MCP Server<br/>verify_pass, fetch_memories]
-        Bedrock[Amazon Bedrock<br/>AI Persona]
+        Gemini[Google Gemini<br/>AI Persona]
     end
 
     Web -->|mint/heartbeat/attest| CT
     Web -->|mint/revoke pass| SP
-    Web -->|seal: ciphertext only| S3
+    Web -->|seal: ciphertext only| Store
     Web -->|seal / recover key| Kavach
-    Web -->|API: /seance| Bedrock
+    Web -->|API: /seance| Gemini
     Kavach -->|eth_call hasValidPass| SP
     MCP -->|check consent| CT
     MCP -->|verify pass| SP
     MCP -->|recover key| Kavach
-    Bedrock -->|fetch via MCP| MCP
+    Gemini -->|fetch via MCP| MCP
 ```
 
 **Key handling:** Encryption and decryption happen on the client. Kavach holds the key under one rule, `hasValidPass(reader, token, scope)`, sealed with no owner, so nobody (including the person who sealed it) can bypass or change it. The server stores ciphertext only. Trust caveat: Kavach's shards are all held by Lighthouse. Details: [docs/VAULT_DESIGN.md](docs/VAULT_DESIGN.md).
@@ -139,7 +139,8 @@ cp mcp-server/.env.example mcp-server/.env
 Fill in:
 - `PRIVATE_KEY` - Your deployer wallet private key
 - `NEXT_PUBLIC_PRIVY_APP_ID` - From https://dashboard.privy.io/
-- `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` - For Bedrock
+- `SUPABASE_URL` / `SUPABASE_SECRET_KEY` / `SUPABASE_BUCKET` - Ciphertext storage (free)
+- `GEMINI_API_KEY` - Persona model (free key from aistudio.google.com)
 - See `.env.example` files for full list
 
 ### Deploy Contracts
@@ -219,7 +220,7 @@ npm test            # Vitest with mocked viem
 DNR is a **demo/prototype** for Kiroween 2026. The following are intentionally excluded:
 
 - ❌ Production-grade key management (use hardware wallets in prod)
-- ❌ IPFS pinning for ciphertext (S3 only for demo)
+- ❌ IPFS pinning for ciphertext (Supabase Storage only for demo)
 - ❌ Multi-chain support (Ethereum Sepolia only)
 - ❌ Real biometric heartbeat sensors (manual heartbeat for demo)
 - ❌ Legal enforceability of digital consent (consult a lawyer)
@@ -234,9 +235,9 @@ DNR is a **demo/prototype** for Kiroween 2026. The following are intentionally e
 - **Blockchain:** Solidity ^0.8.24, Foundry, OpenZeppelin v5, Ethereum Sepolia
 - **Frontend:** Next.js 14 (App Router), TypeScript strict, Tailwind, wagmi + viem
 - **Wallets:** Privy embedded wallets (email login, no popups)
-- **Vault:** Lighthouse Kavach key custody + AES-256-GCM (WebCrypto) + AWS S3 for ciphertext
-- **Storage:** AWS S3 (encrypted ciphertext)
-- **AI:** Amazon Bedrock (AI Persona) via Vercel AI SDK
+- **Vault:** Lighthouse Kavach key custody + AES-256-GCM (WebCrypto) + Supabase Storage for ciphertext
+- **Storage:** Supabase Storage, private bucket (encrypted ciphertext)
+- **AI:** Google Gemini (AI persona, streamed over REST); voice is the browser's built-in speech synthesis
 - **MCP:** @modelcontextprotocol/sdk with zod schemas
 - **Tests:** Foundry (unit/fuzz/invariant), Vitest, Playwright
 
@@ -322,14 +323,14 @@ DNR is five separate systems stitched into one, the way Frankenstein's monster w
 - **No owner**: sealed in `ACCESS_CONDITIONS` mode, so the rule cannot be bypassed or loosened
 - **Why needed**: Our server can't decrypt anything; a revoked pass is refused immediately
 
-### 3. The Heart: Encrypted Vault (AWS S3 + AES-256-GCM)
+### 3. The Heart: Encrypted Vault (Supabase Storage + AES-256-GCM)
 **Purpose**: Store encrypted memories (ciphertext only)
 
 - **Encryption**: AES-256-GCM in the owner's browser (WebCrypto)  
 - **Key**: held by Kavach as 5 shards, never by our server  
 - **Why needed**: Memories stay encrypted until the holder of a valid pass decrypts them
 
-### 4. The Voice: AI Persona (Amazon Bedrock)
+### 4. The Voice: AI Persona (Google Gemini)
 **Purpose**: Synthetic recreation of the deceased within consent boundaries
 
 - **System prompt**: Built from decrypted memories (text scope only)  

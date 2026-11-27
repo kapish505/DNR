@@ -114,16 +114,16 @@ Do Not Resurrect (DNR) is a consent layer for AI afterlife recreation. Security 
 
 ---
 
-### T7: Storage Tampering (S3)
+### T7: Storage Tampering (Supabase Storage)
 
-**Threat:** Attacker modifies encrypted ciphertext or wrapped keys in S3.
+**Threat:** Attacker modifies encrypted ciphertext or manifests in Supabase Storage.
 
 **Mitigations:**
 1. **Wrapped keys useless without valid pass:** Even if wrapped key is stolen, decrypt.js verifies pass before unwrapping
 2. **Ciphertext integrity:** AES-GCM provides authenticated encryption (authTag prevents tampering)
 3. **Signed manifest (future):** Add signature over `{ ciphertext, wrappedKey, scope }` to detect tampering
 
-**Residual Risk:** Attacker with S3 write access could delete data (DoS). Use S3 versioning and backups. Cannot forge access because wrapped key is encrypted to PKP.
+**Residual Risk:** Attacker with storage write access could delete data (DoS). Keep backups of the bucket. Cannot forge access because wrapped key is encrypted to PKP.
 
 **Code:** Envelope encryption in `web/src/app/api/vault/encrypt/route.ts` uses AES-GCM for integrity.
 
@@ -175,8 +175,7 @@ Do Not Resurrect (DNR) is a consent layer for AI afterlife recreation. Security 
 - [ ] Verify contracts on Etherscan
 - [ ] Pin RPC endpoints in Lit Actions (no user-supplied RPCs)
 - [ ] Use diverse RPC providers (Alchemy + Infura or equivalent)
-- [ ] Enable S3 versioning and lifecycle policies
-- [ ] Set up AWS CloudWatch alarms for S3 access patterns
+- [ ] Back up the Supabase vault bucket and keep its secret key server-only
 - [ ] Rotate Privy app secret monthly
 - [ ] Monitor faucet balance and drip rate
 - [ ] Set up Sentry for error tracking

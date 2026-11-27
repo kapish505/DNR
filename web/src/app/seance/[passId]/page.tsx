@@ -166,48 +166,30 @@ export default function SeancePage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const playVoice = async (text: string, index: number) => {
-    try {
-      setPlayingMessageIndex(index);
-      const response = await fetch('/api/polly/synthesize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          passId: passId.toString(),
-          sessionToken,
-          text,
-          voice: 'Joanna', // stock Polly voice, no cloning
-          engine: 'neural',
-        }),
-      });
-      
-      if (!response.ok) {
-        const error = await response.json();
-        console.error('Voice synthesis failed:', error);
-        setPlayingMessageIndex(null);
-        return;
-      }
-      
-      const audioBlob = await response.blob();
-      const audioUrl = URL.createObjectURL(audioBlob);
-      const audio = new Audio(audioUrl);
-      
-      audio.onended = () => {
-        setPlayingMessageIndex(null);
-        URL.revokeObjectURL(audioUrl);
-      };
-      
-      audio.onerror = () => {
-        setPlayingMessageIndex(null);
-        URL.revokeObjectURL(audioUrl);
-      };
-      
-      await audio.play();
-    } catch (error) {
-      console.error('Voice playback failed:', error);
+  // Voice: the browser's own speech synthesis. A stock voice, no server, no cloning.
+  const playVoice = (text: string, index: number) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text.replace(/\s*[—-]\s*Synthetic recreation.*$/s, ""));
+    utterance.rate = 0.92;
+    utterance.pitch = 0.95;
+    utterance.onend = () => setPlayingMessageIndex(null);
+    utterance.onerror = () => setPlayingMessageIndex(null);
+    setPlayingMessageIndex(index);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  // A revoked or expired pass silences the voice mid-word, like the text
+  useEffect(() => {
+    if ((passRevoked || isValid === false) && typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
       setPlayingMessageIndex(null);
     }
-  };
+  }, [passRevoked, isValid]);
+
+  useEffect(() => () => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, []);
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();

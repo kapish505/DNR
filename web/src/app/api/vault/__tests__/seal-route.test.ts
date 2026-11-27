@@ -5,8 +5,8 @@ import { buildSealChallenge } from '@/lib/challenge'
 import { bytesToBase64, sha256Hex } from '@/lib/vault/crypto'
 
 /**
- * The full accept path of /api/vault/seal, with the chain, S3 and Kavach mocked.
- * Covers what the live API tests cannot reach without S3 credentials.
+ * The full accept path of /api/vault/seal, with the chain, storage and Kavach mocked.
+ * Covers what the live API tests cannot reach without storage credentials.
  */
 
 const PASS = '0xEcCcECbAa16938e2576B0593fb74abBeeB58082C'

@@ -5,7 +5,7 @@ import { parseChallenge, isChallengeFresh } from '@/lib/challenge'
  * Vault API unit tests
  * 
  * Tests challenge parsing, validation, and basic API contract without requiring
- * full blockchain integration or AWS dependencies.
+ * full blockchain integration or storage dependencies.
  */
 
 describe('VaultGate Challenge Format', () => {

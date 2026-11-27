@@ -22,9 +22,9 @@ The scope is passed as its keccak256 hash because Kavach's condition language ha
 | Lighthouse Kavach | Holds the key as 5 shards (any 3 recover it); releases shards only if the rule holds for the signer |
 | Browser (owner) | Generates the key, encrypts memories with AES-256-GCM, seals the key in Kavach |
 | Browser (grantee) / MCP server | Recovers the key from Kavach, decrypts locally |
-| `/api/vault/seal` | Verifies and stores ciphertext in S3 |
+| `/api/vault/seal` | Verifies and stores ciphertext in Supabase Storage |
 | `/api/vault/sealed` | Hands ciphertext to the grantee of a valid pass |
-| AWS S3 | Ciphertext and manifests only |
+| Supabase Storage | Ciphertext and manifests only (private bucket) |
 
 Code: `web/src/lib/vault/` (condition, crypto, Kavach wrapper, flows) and `mcp-server/src/vault.ts`.
 
@@ -43,7 +43,7 @@ Code: `web/src/lib/vault/` (condition, crypto, Kavach wrapper, flows) and `mcp-s
 3. The grantee signs Kavach's auth message; Kavach evaluates `hasValidPass` for that address on Sepolia and releases 3 shards only if it is true.
 4. The key is reconstructed and the ciphertext decrypted locally, after an integrity check.
 
-The server never holds keys or plaintext. The seance sends released memories to Bedrock as part of the prompt, which is the purpose of the pass.
+The server never holds keys or plaintext. The seance sends released memories to Gemini as part of the prompt, which is the purpose of the pass.
 
 ## Revocation
 

@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
       signature: body.signature,
     })
 
-    return NextResponse.json({ success: true, tokenId: body.tokenId, scope: body.scope, vaultId: body.vaultId, sha256, size: ciphertext.length, sealedAt, s3: keys })
+    return NextResponse.json({ success: true, tokenId: body.tokenId, scope: body.scope, vaultId: body.vaultId, sha256, size: ciphertext.length, sealedAt, stored: keys })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'validation_error', details: error.errors }, { status: 400 })

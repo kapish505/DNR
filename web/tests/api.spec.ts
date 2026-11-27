@@ -73,13 +73,6 @@ test('a seance cannot start without a valid pass', async ({ request }) => {
   expect((await res.json()).error).toBe('pass_invalid')
 })
 
-test('voice requires a seance session', async ({ request }) => {
-  const res = await request.post('/api/polly/synthesize', {
-    data: { passId: NO_PASS, sessionToken: 'forged', text: 'hello' },
-  })
-  expect(res.status()).toBe(401)
-})
-
 const VAULT_ID = 'Qm' + '1'.repeat(44)
 const ciphertext = Buffer.from('not really encrypted')
 const ivB64 = Buffer.alloc(12).toString('base64')

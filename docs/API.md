@@ -264,7 +264,7 @@ Accepted only if the challenge matches this exact upload and is under 5 minutes 
 | 400 | `invalid_challenge`, `invalid_payload`, `vault_condition_mismatch`, `validation_error` |
 | 403 | `unauthorized`, `token_not_alive`, `scope_not_consented` |
 | 404 | `token_not_found` |
-| 503 | `vault_not_configured` (S3 settings missing) |
+| 503 | `vault_not_configured` (Supabase settings missing) |
 
 ### `POST /api/vault/sealed`
 

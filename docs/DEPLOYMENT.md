@@ -7,14 +7,27 @@
 | Contracts | **Ethereum Sepolia** | Already deployed and verified (see README) |
 | Vault keys | **Lighthouse Kavach** (free) | Releases keys only when `hasValidPass` holds on-chain; no account or API key |
 | MCP server | **Runs locally** (stdio) | Kiro and other MCP clients launch it as a process; it has no web port |
-| Supabase | Not needed | Upstash covers the only shared state |
+| Sealed-memory ciphertext | **Supabase Storage** (free) | Private bucket; the server stores ciphertext only |
+| Persona model | **Google Gemini** (free API key) | Streams the persona's replies; no card needed |
+| Voice | **The visitor's browser** | Built-in speech synthesis, nothing to configure |
 
 Render also works for the web app (one long-running instance, so even in-memory state would hold), but the free tier sleeps after inactivity and takes a minute to wake. Vercel is the better choice for judges.
 
-## Costs that are not free
+## Costs
 
-- **Amazon Bedrock** bills per token. A demo costs cents (new AWS accounts get signup credits).
-- Polly and S3 have free tiers that easily cover a demo.
+Everything above is on a free tier with no card. Gemini's free tier is rate limited (a few requests per minute on `gemini-2.5-flash`), which is plenty for a demo; if judges hit a 429, wait a minute or set `GEMINI_MODEL=gemini-2.5-flash-lite`.
+
+## 0. Supabase Storage and Gemini
+
+**Supabase**
+1. Create a free project at supabase.com.
+2. Storage → New bucket → name `vault`, leave **Public** off.
+3. Project Settings → API Keys → copy the **secret key** (`sb_secret_…`; the legacy `service_role` key also works) and the **Project URL**.
+4. These go in `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_BUCKET=vault`. Server only: never prefix them with `NEXT_PUBLIC_`.
+
+**Gemini**
+1. Open aistudio.google.com → Get API key → Create API key.
+2. Put it in `GEMINI_API_KEY`.
 
 ## 1. Upstash Redis
 
@@ -44,10 +57,9 @@ Without these, the vault routes return 503 on Vercel instead of failing at rando
 | `NEXT_PUBLIC_BASE_URL` | same Vercel URL |
 | `SEANCE_SESSION_SECRET` | `openssl rand -hex 32`. **Required**: every instance must share it |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | from step 1 |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | IAM user with Bedrock invoke, Polly synthesize, and S3 get/put on the bucket only |
-| `AWS_REGION`, `AWS_BEDROCK_REGION`, `AWS_S3_REGION` | e.g. `us-east-1` |
-| `AWS_S3_BUCKET` | private bucket (block all public access) |
-| `BEDROCK_MODEL_ID` | a model enabled for your account in that region |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_BUCKET` | from step 0 (`vault`) |
+| `GEMINI_API_KEY` | from step 0 |
+| `GEMINI_MODEL` | optional, defaults to `gemini-2.5-flash` |
 | `FAUCET_PRIVATE_KEY` | a separate, funded Sepolia wallet (never the deployer) |
 | `FAUCET_DRIP_AMOUNT` | `0.01` |
 | `FAUCET_RATE_LIMIT_HOURS` | `1` |

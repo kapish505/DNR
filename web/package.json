@@ -16,9 +16,6 @@
     "generate-abis": "node scripts/generate-abis.js"
   },
   "dependencies": {
-    "@aws-sdk/client-bedrock-runtime": "^3.658.0",
-    "@aws-sdk/client-polly": "^3.658.0",
-    "@aws-sdk/client-s3": "^3.658.0",
     "@lighthouse-web3/kavach": "0.2.1",
     "@privy-io/react-auth": "^1.70.0",
     "@privy-io/server-auth": "^1.32.5",

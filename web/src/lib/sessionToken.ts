@@ -11,7 +11,7 @@ import { createHmac, randomBytes } from 'crypto'
 
 const TOKEN_TTL_SECONDS = 3600 // 1 hour
 // Shared across route bundles in one process, so a session issued by the seance
-// route also verifies in the Polly route when no secret is configured.
+// route also verifies in other routes when no secret is configured.
 const globalForSessions = globalThis as unknown as { __dnrSessionSecret?: string }
 const SECRET =
   process.env.SEANCE_SESSION_SECRET ||
