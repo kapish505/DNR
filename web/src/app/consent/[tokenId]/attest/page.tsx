@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { usePrivy } from "@privy-io/react-auth";
-import { useParams, useRouter } from "next/navigation";
+import { notFound, useParams, useRouter } from "next/navigation";
 import { useAccount } from "wagmi";
 import { Address } from "viem";
 import Link from "next/link";
@@ -19,6 +19,7 @@ import { Candle } from "@/components/svg/Candle";
 import { Skull } from "@/components/svg/Skull";
 import { Bolt } from "@/components/svg/Bolt";
 import { HoldButton } from "@/components/HoldButton";
+import { TxError } from "@/components/site/TxError";
 
 enum State {
   ALIVE = 0,
@@ -30,6 +31,8 @@ export default function AttestDeathPage() {
   const { address } = useAccount();
   const params = useParams();
   const router = useRouter();
+  // A mistyped id gets the headstone 404, not a crash
+  if (!/^\d+$/.test(String(params.tokenId))) notFound();
   const tokenId = BigInt(params.tokenId as string);
 
   // Contract reads
@@ -42,7 +45,7 @@ export default function AttestDeathPage() {
   );
 
   // Contract writes
-  const { attestDeath, isPending: isAttesting, isSuccess } = useAttestDeath();
+  const { attestDeath, isPending: isAttesting, isSuccess, error: attestError } = useAttestDeath();
 
   // Parse rules
   const state = consentRules?.state || 0;
@@ -135,6 +138,7 @@ export default function AttestDeathPage() {
 
   return (
     <main className="container pb-28 pt-14">
+      <TxError error={attestError} fallback="Your candle would not light. Try again." />
       <div className="mx-auto max-w-3xl text-center">
         <p className="eyebrow">Consent token #{tokenId.toString()} · heartbeat missed</p>
         <h1 className="mt-5 text-display-xl text-bone">

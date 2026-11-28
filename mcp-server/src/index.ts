@@ -14,13 +14,26 @@ import 'dotenv/config'
 // Import generated ABIs
 import { consentTokenAbi, summoningPassAbi } from './generated/abis.js'
 import { readVault, VaultError } from './vault.js'
+import { verifyPqConsent } from './pq.js'
 
 // Environment validation
 const envSchema = z.object({
   RPC_URL: z.string().url().default('https://ethereum-sepolia-rpc.publicnode.com'),
-  CONSENT_TOKEN_ADDRESS: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
-  SUMMONING_PASS_ADDRESS: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
+  // Defaults are the live DNR deployment on Ethereum Sepolia, so `npx` works with no setup
+  CONSENT_TOKEN_ADDRESS: z
+    .string()
+    .regex(/^0x[a-fA-F0-9]{40}$/)
+    .default('0x1e69794e742D031a1536c7d037bd303aA28DD510'),
+  SUMMONING_PASS_ADDRESS: z
+    .string()
+    .regex(/^0x[a-fA-F0-9]{40}$/)
+    .default('0xfC5E26304B5Bb76BfAF896818e5C85eC343C73ae'),
   VAULTGATE_URL: z.string().url().optional(),
+  // Spec 15: event history (must serve old logs) and the post-quantum anchor schema on EAS
+  LOGS_RPC_URL: z.string().url().default('https://sepolia.gateway.tenderly.co'),
+  EAS_ADDRESS: z.string().regex(/^0x[a-fA-F0-9]{40}$/).default('0xC2679fBD37d54388Ce493F1DB75320D236e1815e'),
+  PQ_SCHEMA: z.string().regex(/^0x[a-fA-F0-9]{64}$/).default('0x962f2621dc905df66030d4fc46ba3bb82050dc6cdf010f594409a5db437ac8be'),
+  DEPLOY_BLOCK: z.coerce.bigint().default(12220796n),
   GRANTEE_PRIVATE_KEY: z.string().regex(/^0x[a-fA-F0-9]{64}$/).optional(),
 })
 
@@ -76,10 +89,57 @@ const exportRulesInput = z.object({
   tokenId: z.string().regex(/^\d+$/).describe('Consent token ID'),
 })
 
+/**
+ * Spec 8: an ALIVE token may have an open death claim (heirs attested, waiting for a registrar's
+ * proof and the challenge window). Tell the AI app that, rather than a plain "still alive".
+ */
+async function aliveReason(tokenId: bigint): Promise<string> {
+  try {
+    const proof = await publicClient.readContract({
+      address: env.CONSENT_TOKEN_ADDRESS as Address,
+      abi: consentTokenAbi,
+      functionName: 'getDeathProof',
+      args: [tokenId],
+    })
+    const claimOpenedAt = proof[2]
+    return claimOpenedAt > 0n ? 'death_claim_pending' : 'consent_token_not_deceased'
+  } catch {
+    // Contracts deployed before spec 8 have no getDeathProof
+    return 'consent_token_not_deceased'
+  }
+}
+
 // MCP Server
 const server = new McpServer({
   name: 'dnr-mcp-server',
   version: '0.1.0',
+})
+
+/** Spec 11: a token with private rules stores only a commitment; its plaintext rule fields are empty defaults */
+async function rulesCommitmentOf(tokenId: bigint): Promise<string | null> {
+  const c = (await publicClient.readContract({
+    address: env.CONSENT_TOKEN_ADDRESS as Address,
+    abi: consentTokenAbi,
+    functionName: 'rulesCommitment',
+    args: [tokenId],
+  })) as string
+  return BigInt(c) === 0n ? null : c
+}
+
+const privateRulesReply = (tokenId: string, commitment: string) => ({
+  content: [
+    {
+      type: 'text' as const,
+      text: JSON.stringify({
+        allowed: false,
+        reason: 'private_rules',
+        tokenId,
+        commitment,
+        message:
+          'This person kept their rules private: only a commitment is on chain. Only a pass the heirs granted with a zero-knowledge proof that it fits the rules counts. Use verify_pass.',
+      }),
+    },
+  ],
 })
 
 // Tool 1: check_consent
@@ -110,7 +170,7 @@ server.registerTool(
               type: 'text' as const,
               text: JSON.stringify({
                 allowed: false,
-                reason: state === State.ALIVE ? 'consent_token_not_deceased' : 'invalid_state',
+                reason: state === State.ALIVE ? await aliveReason(tokenId) : 'invalid_state',
                 tokenId: input.tokenId,
                 state: State[state],
               }),
@@ -118,6 +178,9 @@ server.registerTool(
           ],
         }
       }
+
+      const commitment = await rulesCommitmentOf(tokenId)
+      if (commitment) return privateRulesReply(input.tokenId, commitment)
 
       // The person refused any recreation
       if (audienceValue === Audience.DO_NOT_RESURRECT) {
@@ -541,6 +604,9 @@ server.registerTool(
         args: [tokenId],
       })
 
+      const commitment = await rulesCommitmentOf(tokenId)
+      if (commitment) return privateRulesReply(input.tokenId, commitment)
+
       const base = {
         '@context': 'http://www.w3.org/ns/odrl.jsonld',
         '@type': 'Set',
@@ -630,6 +696,41 @@ server.registerTool(
 )
 
 // Start server
+
+// Tool 5: verify_pq_consent (spec 15)
+const verifyPqInput = z.object({ tokenId: z.string().regex(/^\d+$/).describe('Consent token ID') })
+
+server.registerTool(
+  'verify_pq_consent',
+  {
+    description:
+      "Check a consent record's post-quantum (ML-DSA-65) signature: signed by the record's owner, anchored on EAS, and still matching the rules on chain.",
+    inputSchema: verifyPqInput.shape as any,
+  },
+  async (input: z.infer<typeof verifyPqInput>) => {
+    try {
+      const result = await verifyPqConsent(
+        {
+          rpc: publicClient as any,
+          logsRpcUrl: env.LOGS_RPC_URL,
+          consentToken: env.CONSENT_TOKEN_ADDRESS as Address,
+          eas: env.EAS_ADDRESS as Address,
+          pqSchema: env.PQ_SCHEMA as `0x${string}`,
+          fromBlock: env.DEPLOY_BLOCK,
+          vaultGateUrl: env.VAULTGATE_URL,
+        },
+        BigInt(input.tokenId)
+      )
+      return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] }
+    } catch (error) {
+      return {
+        content: [{ type: 'text' as const, text: JSON.stringify({ status: 'error', reason: 'rpc_error', message: error instanceof Error ? error.message : String(error) }) }],
+        isError: true,
+      }
+    }
+  }
+)
+
 async function main() {
   const transport = new StdioServerTransport()
   await server.connect(transport)

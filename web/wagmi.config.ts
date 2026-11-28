@@ -9,10 +9,10 @@ export default defineConfig({
       project: '../contracts',
       deployments: {
         ConsentToken: {
-          11155111: '0xD16844671A58F1c9324E30C2B2d3a9C4000f1E57',
+          11155111: '0x1e69794e742D031a1536c7d037bd303aA28DD510',
         },
         SummoningPass: {
-          11155111: '0xEcCcECbAa16938e2576B0593fb74abBeeB58082C',
+          11155111: '0xfC5E26304B5Bb76BfAF896818e5C85eC343C73ae',
         },
       },
       include: [

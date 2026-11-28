@@ -5,20 +5,26 @@ import { Providers } from './providers'
 import { Atmosphere } from '@/components/atmosphere/Atmosphere'
 import { EasterEggs } from '@/components/atmosphere/EasterEggs'
 import { EmbedDetector } from '@/components/site/EmbedDetector'
+import { GhostGuide } from '@/components/site/GhostGuide'
+import { ServiceWorker } from '@/components/site/ServiceWorker'
+import { isOn } from '@config/features'
 
 // Fonts are self-hosted (latin subset, from Google Fonts, all SIL OFL) so builds
 // never depend on fetching fonts.googleapis.com.
 
-// Editorial display serif for headlines (variable)
+// Headlines: IM Fell English, a revival of the Fell types cut in the 1670s,
+// the letterpress of parish registers and the books they were kept beside
 const display = localFont({
-  src: './fonts/cormorant-garamond.woff2',
-  weight: '300 700',
+  src: [
+    { path: './fonts/im-fell-english.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/im-fell-english-italic.woff2', weight: '400', style: 'italic' },
+  ],
   variable: '--font-display',
   display: 'swap',
   fallback: ['Georgia', 'serif'],
 })
 
-// Engraved capitals for labels and headstones (variable)
+// Inscriptions inside the headstone and countdown SVGs only (variable)
 const engraved = localFont({
   src: './fonts/cinzel.woff2',
   weight: '400 900',
@@ -27,10 +33,10 @@ const engraved = localFont({
   fallback: ['Georgia', 'serif'],
 })
 
-// Body text (variable)
+// Interface and body text: Hanken Grotesk (variable)
 const body = localFont({
-  src: './fonts/ibm-plex-sans.woff2',
-  weight: '100 700',
+  src: './fonts/hanken-grotesk.woff2',
+  weight: '300 700',
   variable: '--font-body',
   display: 'swap',
   fallback: ['system-ui', 'sans-serif'],
@@ -51,10 +57,14 @@ export const metadata: Metadata = {
   description:
     'Decide while you live whether AI may recreate you. When you die, your heirs hold the keys, and anyone they trust can be told to stop.',
   keywords: ['AI consent', 'digital afterlife', 'griefbots', 'deadbots', 'MCP', 'Ethereum'],
+  // Spec 16: installable only while the pwa flag is on
+  ...(isOn('pwa')
+    ? { manifest: '/manifest.webmanifest', appleWebApp: { capable: true, title: 'DNR', statusBarStyle: 'black-translucent' as const } }
+    : {}),
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0B0B0D',
+  themeColor: '#0A0F0C',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -68,6 +78,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Atmosphere />
         <Providers>{children}</Providers>
         <EasterEggs />
+        <GhostGuide />
+        <ServiceWorker />
       </body>
     </html>
   )

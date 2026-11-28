@@ -27,9 +27,9 @@ export function Ghost({ className = '', animated = false }: GhostProps) {
           />
         )}
       </path>
-      <circle cx="9" cy="9" r="1.5" fill="#0B0B0D" />
-      <circle cx="15" cy="9" r="1.5" fill="#0B0B0D" />
-      <ellipse cx="12" cy="13" rx="2" ry="1" fill="#0B0B0D" />
+      <circle cx="9" cy="9" r="1.5" fill="#0A0F0C" />
+      <circle cx="15" cy="9" r="1.5" fill="#0A0F0C" />
+      <ellipse cx="12" cy="13" rx="2" ry="1" fill="#0A0F0C" />
     </svg>
   )
 }

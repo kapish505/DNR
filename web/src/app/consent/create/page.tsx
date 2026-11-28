@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { useRouter } from "next/navigation";
 import { useAccount } from "wagmi";
@@ -8,8 +8,18 @@ import { Address, isAddress } from "viem";
 import { SignInGate } from "@/components/SignInGate";
 import { useMintConsentToken } from "@/hooks/useConsentToken";
 import { Headstone } from "@/components/svg/Headstone";
+import { Candle } from "@/components/svg/Candle";
+import { JackOLantern } from "@/components/spooky/JackOLantern";
+import { Spider } from "@/components/spooky/Spider";
 import { Reveal } from "@/components/site/Reveal";
 import { cn } from "@/lib/utils";
+import { friendlyError } from "@/lib/errors";
+import { isOn } from "@config/features";
+import { RslImport } from "@/components/flags/RslTools";
+import { useSignMessage } from "wagmi";
+import { SALT_MESSAGE, commitRules, saltFrom, type PrivateRules } from "@/lib/privateRules";
+import { sealRules } from "@/lib/privateRulesVault";
+import { useSetVaultIndex } from "@/hooks/useVaultIndex";
 
 type Scope = "text" | "voice" | "likeness";
 type Audience = 0 | 1 | 2; // FAMILY_ONLY | ANYONE | DO_NOT_RESURRECT
@@ -69,25 +79,21 @@ function Tile({
       aria-checked={selected}
       onClick={onClick}
       className={cn(
-        "group relative w-full rounded-xl border p-5 text-left transition-colors duration-150",
-        selected
-          ? grave
-            ? "border-bone/50 bg-bone/[0.06]"
-            : "border-amber/60 bg-amber/[0.07]"
-          : "border-bone/[0.08] bg-ash-900 hover:border-bone/20"
+        "choice group relative flex w-full items-start gap-4 rounded-lg py-4 pl-2 pr-3 text-left",
+        selected && "is-chosen",
+        grave && "is-grave"
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "absolute right-4 top-4 h-3 w-3 rounded-full border transition-colors duration-150",
-          selected ? (grave ? "border-bone bg-bone" : "border-amber bg-amber") : "border-ash-600"
-        )}
-      />
-      <span className={cn("block font-display text-2xl", selected ? "text-bone" : "text-ash-200")}>
-        {title}
+      {/* each choice is a candle: lit when chosen */}
+      <span aria-hidden="true" className="relative mt-1 shrink-0">
+        <Candle lit={selected} className="h-14 w-7" />
       </span>
-      <span className="mt-1.5 block pr-6 text-sm leading-relaxed text-ash-400">{detail}</span>
+      <span className="min-w-0">
+        <span className={cn("choice-title block font-display text-[1.75rem] leading-tight", selected ? "text-bone" : "text-ash-200")}>
+          {title}
+        </span>
+        <span className="mt-1.5 block text-sm leading-relaxed text-ash-400">{detail}</span>
+      </span>
     </button>
   );
 }
@@ -106,16 +112,45 @@ export default function CreateConsentPage() {
   const [heirs, setHeirs] = useState<string[]>(["", ""]);
   const [threshold, setThreshold] = useState(2);
   const heartbeatInterval = 60; // demo mode
+  // Spec 8 (deathProof flag): a registrar must also attest, then a challenge window must pass
+  const [registrar, setRegistrar] = useState("");
+  const [challengeWindow, setChallengeWindow] = useState(120);
+  // Spec 11 (privateRules flag): only a commitment goes on chain; the rules are sealed for the heirs
+  const [keepPrivate, setKeepPrivate] = useState(isOn("privateRules"));
+  const { signMessageAsync } = useSignMessage();
+  const pendingRules = useRef<{ rules: PrivateRules; salt: bigint } | null>(null);
+  const [sealState, setSealState] = useState<"idle" | "sealing" | "done" | "failed">("idle");
+  const [sealError, setSealError] = useState("");
+  const vaultIndex = useSetVaultIndex();
 
   const filledHeirs = heirs.map((h) => h.trim()).filter(Boolean);
 
-  // Go to the new token once its ID is known from the receipt
+  // Private rules: once minted, seal the rules and salt so the heirs can prove requests later
   useEffect(() => {
-    if (isSuccess && tokenId !== undefined) {
+    if (!isSuccess || tokenId === undefined || !pendingRules.current || !address || sealState !== "idle") return;
+    const { rules, salt } = pendingRules.current;
+    setSealState("sealing");
+    sealRules({ tokenId, rules, salt, owner: address, signMessage: (message) => signMessageAsync({ message }) })
+      .then((out) => {
+        // Spec 12: the sealed rules are pinned on IPFS; point the chain at the token's new index
+        vaultIndex.setVaultIndex(tokenId, out.indexCid);
+        setSealState("done");
+      })
+      .catch((e) => {
+        setSealError(friendlyError(e, "Your rules are on chain, but they could not be sealed for your heirs yet."));
+        setSealState("failed");
+      });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSuccess, tokenId, address, sealState, signMessageAsync]);
+
+  // Go to the new token once its ID is known from the receipt (and private rules are sealed)
+  const sealSettled = !pendingRules.current || (sealState === "done" && !vaultIndex.isPending && !vaultIndex.isConfirming);
+  useEffect(() => {
+    if (isSuccess && tokenId !== undefined && sealSettled) {
       const t = window.setTimeout(() => router.push(`/consent/${tokenId.toString()}`), 1600);
       return () => window.clearTimeout(t);
     }
-  }, [isSuccess, tokenId, router]);
+  }, [isSuccess, tokenId, router, sealSettled]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,17 +167,35 @@ export default function CreateConsentPage() {
       if (threshold < 1 || threshold > filledHeirs.length)
         throw new Error(`Choose between 1 and ${filledHeirs.length} heirs to confirm.`);
 
+      if (isOn("deathProof")) {
+        if (!isAddress(registrar.trim())) throw new Error("Name a registrar: the wallet that will confirm your death (0x…).");
+        if (address && registrar.trim().toLowerCase() === address.toLowerCase()) throw new Error("You cannot be your own registrar.");
+      }
+
+      const expiry = BigInt(Math.floor(Date.now() / 1000) + expiryDays * 86400);
+      let privateCommitment: `0x${string}` | undefined;
+      if (isOn("privateRules") && keepPrivate) {
+        const salt = saltFrom(await signMessageAsync({ message: SALT_MESSAGE }), expiry);
+        const rules: PrivateRules = { scopes: selected, audience, purpose };
+        pendingRules.current = { rules, salt };
+        privateCommitment = commitRules(rules, salt);
+      } else {
+        pendingRules.current = null;
+      }
+
       await mint({
         scopes: selected,
         audience,
         purpose,
-        expiry: BigInt(Math.floor(Date.now() / 1000) + expiryDays * 86400),
+        privateCommitment,
+        expiry,
         heirs: filledHeirs as Address[],
         heirThreshold: threshold,
         heartbeatInterval,
+        deathProof: isOn("deathProof") ? { registrars: [registrar.trim() as Address], challengeWindow } : undefined,
       });
     } catch (err: any) {
-      setError(err.message || "Your rules could not be sealed.");
+      setError(friendlyError(err, "Your rules could not be sealed. Try again."));
     }
   };
 
@@ -166,7 +219,7 @@ export default function CreateConsentPage() {
 
   return (
     <main className="container pb-28 pt-14">
-      <div className="grid gap-14 lg:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-14 lg:grid-cols-[1fr_460px]">
         <form onSubmit={handleSubmit} className="space-y-12">
           <header>
             <p className="eyebrow">Your consent token</p>
@@ -178,6 +231,15 @@ export default function CreateConsentPage() {
               heartbeat.
             </p>
           </header>
+
+          <RslImport
+            onImport={({ rules }) => {
+              setScopes({ text: rules.scopes.includes("text"), voice: rules.scopes.includes("voice"), likeness: rules.scopes.includes("likeness") });
+              setAudience(({ FAMILY_ONLY: 0, ANYONE: 1, DO_NOT_RESURRECT: 2 } as const)[rules.audience]);
+              setPurpose(rules.purpose === "COMMERCIAL" ? 1 : 0);
+              if (rules.expiry) setExpiryDays(Math.max(1, Math.round((rules.expiry * 1000 - Date.now()) / 86_400_000)));
+            }}
+          />
 
           <Section numeral="I" title="What may be recreated" hint="Choose any. Unchosen means never.">
             <div className="grid gap-3 sm:grid-cols-3">
@@ -288,13 +350,96 @@ export default function CreateConsentPage() {
             </div>
           </Section>
 
+          {isOn("deathProof") && (
+            <Section numeral="VI" title="Proof of death" hint="Your heirs' word alone will not do. Someone independent must confirm it too.">
+              <div className="space-y-4">
+                <div>
+                  <label className="label" htmlFor="registrar">Registrar</label>
+                  <input
+                    id="registrar"
+                    value={registrar}
+                    onChange={(e) => setRegistrar(e.target.value)}
+                    placeholder="0x… a notary, a registry, a person you trust"
+                    spellCheck={false}
+                    className={cn("input font-mono text-sm", registrar && !isAddress(registrar.trim()) && "border-bone/50")}
+                  />
+                  <p className="mt-2 text-sm text-ash-400">
+                    They attest your death on the Ethereum Attestation Service. Until they do, your heirs cannot declare it.
+                  </p>
+                </div>
+                <div>
+                  <p className="label">Time to object</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {[
+                      { s: 120, label: "2 minutes (demo)" },
+                      { s: 7 * 86_400, label: "7 days" },
+                    ].map((w) => (
+                      <button
+                        key={w.s}
+                        type="button"
+                        onClick={() => setChallengeWindow(w.s)}
+                        aria-pressed={challengeWindow === w.s}
+                        className={cn(
+                          "h-9 rounded-md border px-3 text-sm transition-colors duration-150",
+                          challengeWindow === w.s ? "border-bone/50 bg-bone/10 text-bone" : "border-bone/10 bg-ash-800 text-ash-200 hover:border-bone/20"
+                        )}
+                      >
+                        {w.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-sm text-ash-400">
+                    After the heirs and the registrar agree, you still have this long. One heartbeat from you cancels everything.
+                  </p>
+                </div>
+              </div>
+            </Section>
+          )}
+
+          {isOn("privateRules") && (
+            <Section numeral={isOn("deathProof") ? "VII" : "VI"} title="Private rules" hint="Choose whether the world can read what you allowed.">
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={keepPrivate}
+                  onChange={(e) => setKeepPrivate(e.target.checked)}
+                  className="mt-1 h-4 w-4"
+                />
+                <span>
+                  <span className="text-bone">Keep my rules off the public chain</span>
+                  <span className="mt-1 block text-sm text-ash-400">
+                    Only a fingerprint of your rules is stored on chain. You and your heirs can read them. Anyone who asks for a pass must
+                    prove, in zero knowledge, that the request fits them. A pass, once granted, is public and shows what it allows.
+                  </span>
+                </span>
+              </label>
+            </Section>
+          )}
+
           <div className="space-y-4 border-t border-bone/[0.08] pt-10">
             {(error || contractError) && (
               <p role="alert" className="rounded-lg border border-bone/20 bg-bone/5 px-4 py-3 text-sm text-bone">
-                {error || contractError?.message?.split("\n")[0]}
+                {error || friendlyError(contractError, "Your rules could not be sealed. Try again.")}
               </p>
             )}
-            {isSuccess && (
+            {isSuccess && sealState === "sealing" && (
+              <p role="status" className="rounded-lg border border-bone/20 bg-bone/5 px-4 py-3 text-sm text-ash-200">
+                On chain. Sealing your rules so only you and your heirs can read them…
+              </p>
+            )}
+            {isSuccess && sealState === "failed" && (
+              <div role="alert" className="rounded-lg border border-bone/20 bg-bone/5 px-4 py-3 text-sm text-bone">
+                <p>{sealError}</p>
+                <p className="mt-2 text-ash-400">You can seal them again from your stone&apos;s page.</p>
+                <div className="mt-3 flex gap-3">
+                  <button type="button" className="btn-secondary h-9 px-3 text-sm" onClick={() => setSealState("idle")}>Try again</button>
+                  {tokenId !== undefined && (
+                    <button type="button" className="btn-secondary h-9 px-3 text-sm" onClick={() => router.push(`/consent/${tokenId.toString()}`)}>Go to my stone</button>
+                  )}
+                </div>
+              </div>
+            )}
+            {isSuccess && sealSettled && (
               <p role="status" className="rounded-lg border border-amber/30 bg-amber/10 px-4 py-3 text-sm text-amber">
                 Sealed. Taking you to your stone{tokenId !== undefined ? ` (#${tokenId.toString()})` : ""}…
               </p>
@@ -312,12 +457,16 @@ export default function CreateConsentPage() {
 
         {/* The rules, engraved as you choose them */}
         <aside className="lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-2xl border border-bone/[0.08] bg-ash-900 p-6">
-            <p className="eyebrow text-center">Your stone, as it would read</p>
-            <div className="mt-4 flex justify-center">
-              <Headstone epitaph={epitaph} className="h-[360px] w-[264px]" />
+          {/* no box: the stone stands in its own patch of the churchyard */}
+          <div className="grave-plot relative pt-2">
+            <Spider className="left-[18%]" drop={120} after={6000} />
+            <p className="text-center font-display text-lg italic text-ash-200">Your stone, as it would read</p>
+            <div className="relative mt-2 flex justify-center">
+              <Headstone epitaph={epitaph} className="relative z-10 h-[440px] w-[336px] sm:h-[520px] sm:w-[398px]" />
+              <JackOLantern className="absolute bottom-3 left-0 z-20 h-16 w-20" />
+              <JackOLantern mood="gape" className="absolute bottom-5 right-2 z-20 h-11 w-14" />
             </div>
-            <p className="mt-4 text-center text-xs leading-relaxed text-ash-400">
+            <p className="mx-auto mt-2 max-w-xs text-center text-sm leading-relaxed text-ash-400">
               Nothing is engraved until your heirs confirm your death. Until then, these rules are yours to change.
             </p>
           </div>

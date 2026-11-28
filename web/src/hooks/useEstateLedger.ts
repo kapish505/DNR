@@ -13,6 +13,8 @@ export interface Proposal {
   proposer: Address;
   expiry: bigint;
   scopes: readonly string[];
+  /** 0 PRIVATE, 1 COMMERCIAL */
+  purpose: number;
   approvers: Address[];
   executed: boolean;
   passId?: bigint;
@@ -76,6 +78,7 @@ export function useEstateLedger(consentTokenId: bigint, enabled = true) {
             proposer: l.args.proposer as Address,
             expiry: l.args.expiry as bigint,
             scopes: (l.args.scopes as readonly string[]) ?? [],
+            purpose: Number(l.args.purpose ?? 0),
             approvers: approvals.filter((a) => a.args.proposalId === id).map((a) => a.args.approver as Address),
             executed: passByProposal.has(String(id)),
             passId: passByProposal.get(String(id)),

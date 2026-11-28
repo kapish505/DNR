@@ -36,7 +36,7 @@ export function ECGLine({ isAlive, className = '' }: ECGLineProps) {
         </filter>
       </defs>
 
-      <g stroke="#E7E1D6" strokeOpacity="0.05" aria-hidden="true">
+      <g stroke="#EAE3D2" strokeOpacity="0.05" aria-hidden="true">
         {Array.from({ length: 17 }, (_, i) => (
           <line key={i} x1={i * 40} y1="0" x2={i * 40} y2="80" />
         ))}
@@ -58,8 +58,8 @@ export function ECGLine({ isAlive, className = '' }: ECGLineProps) {
       ) : (
         // No filter here: a perfectly flat line has a zero-height box and would vanish
         <g>
-          <line x1="0" y1="40" x2="640" y2="40" stroke="#8C867C" strokeOpacity="0.18" strokeWidth="7" vectorEffect="non-scaling-stroke" />
-          <line x1="0" y1="40" x2="640" y2="40" stroke="#BDB6AA" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          <line x1="0" y1="40" x2="640" y2="40" stroke="#93A58F" strokeOpacity="0.18" strokeWidth="7" vectorEffect="non-scaling-stroke" />
+          <line x1="0" y1="40" x2="640" y2="40" stroke="#C4C9B8" strokeWidth="2" vectorEffect="non-scaling-stroke" />
         </g>
       )}
     </svg>

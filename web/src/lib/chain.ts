@@ -7,9 +7,12 @@ export const chain = sepolia
 export const rpcUrl =
   process.env.NEXT_PUBLIC_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com'
 
-/** Independent second RPC, used where two sources must agree (Lit decrypt gate). */
+/**
+ * Independent second RPC, used where two sources must agree (the séance pass check).
+ * Must be a different provider from rpcUrl. (dRPC's free plan dropped Sepolia on 2026-11-28.)
+ */
 export const secondaryRpcUrl =
-  process.env.NEXT_PUBLIC_RPC_URL_SECONDARY || 'https://sepolia.drpc.org'
+  process.env.NEXT_PUBLIC_RPC_URL_SECONDARY || 'https://sepolia.gateway.tenderly.co'
 
 /**
  * Event history (audit log, counters, demo). Many free RPCs prune old logs or cap

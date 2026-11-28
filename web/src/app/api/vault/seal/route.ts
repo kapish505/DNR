@@ -8,6 +8,7 @@ import { storedConditionsMatch } from '@/lib/vault/condition'
 import { getStoredConditions, VAULT_ID_PATTERN } from '@/lib/vault/kavach'
 import { base64ToBytes, sha256Hex } from '@/lib/vault/crypto'
 import { putSealed, VaultNotConfiguredError } from '@/lib/vaultStore'
+import { ALL_SCOPES } from '@/lib/privateRules'
 
 // Vercel Hobby allows up to 60s; the default 10s is too short for this route
 export const maxDuration = 60
@@ -27,6 +28,32 @@ const requestSchema = z.object({
 })
 
 const publicClient = createPublicClient({ chain, transport: http(rpcUrl) })
+
+/**
+ * Owner and rules in ONE multicall, so a single node answers both. Separate calls can land on
+ * different nodes behind a load-balanced RPC, and a node a block behind sees a just-minted token
+ * as missing (empty rules). If the token is not visible yet, retry briefly before calling it missing.
+ */
+async function readToken(consentToken: Address, tokenId: bigint) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 2_000))
+    const [owner, rules, commitment] = await publicClient.multicall({
+      contracts: [
+        { address: consentToken, abi: consentTokenAbi, functionName: 'ownerOf', args: [tokenId] },
+        { address: consentToken, abi: consentTokenAbi, functionName: 'getConsentRules', args: [tokenId] },
+        { address: consentToken, abi: consentTokenAbi, functionName: 'rulesCommitment', args: [tokenId] },
+      ],
+    })
+    if (owner.status === 'success' && rules.status === 'success') {
+      const [scopes, , , , state] = rules.result
+      // Spec 11: a token with private rules stores no scopes; any known scope may be sealed, and a
+      // pass for it exists only if the heirs prove it fits the rules
+      const isPrivate = commitment.status === 'success' && BigInt(commitment.result as string) !== 0n
+      return { owner: owner.result, scopes: isPrivate ? ALL_SCOPES : (scopes as readonly string[]), state }
+    }
+  }
+  return null
+}
 
 /**
  * POST /api/vault/seal
@@ -70,23 +97,16 @@ export async function POST(req: NextRequest) {
       signature: body.signature as `0x${string}`,
     })
     const consentToken = process.env.NEXT_PUBLIC_CONSENT_TOKEN_ADDRESS as Address
-    const tokenOwner = await publicClient
-      .readContract({ address: consentToken, abi: consentTokenAbi, functionName: 'ownerOf', args: [BigInt(body.tokenId)] })
-      .catch(() => null) // ownerOf reverts for tokens that do not exist
-    if (!tokenOwner) {
+    const token = await readToken(consentToken, BigInt(body.tokenId))
+    if (!token) {
       return NextResponse.json({ error: 'token_not_found', message: `Consent token ${body.tokenId} does not exist` }, { status: 404 })
     }
+    const { owner: tokenOwner, scopes: consentScopes, state } = token
     if (signer.toLowerCase() !== tokenOwner.toLowerCase()) {
       return NextResponse.json({ error: 'unauthorized', message: 'Only the token owner can seal memories' }, { status: 403 })
     }
 
     // 3. Token is ALIVE and the scope is consented
-    const [consentScopes, , , , state] = await publicClient.readContract({
-      address: consentToken,
-      abi: consentTokenAbi,
-      functionName: 'getConsentRules',
-      args: [BigInt(body.tokenId)],
-    })
     if (state !== 0) {
       return NextResponse.json({ error: 'token_not_alive', message: 'Memories can only be sealed while the owner is ALIVE' }, { status: 403 })
     }
@@ -119,7 +139,7 @@ export async function POST(req: NextRequest) {
       signature: body.signature,
     })
 
-    return NextResponse.json({ success: true, tokenId: body.tokenId, scope: body.scope, vaultId: body.vaultId, sha256, size: ciphertext.length, sealedAt, stored: keys })
+    return NextResponse.json({ success: true, tokenId: body.tokenId, scope: body.scope, vaultId: body.vaultId, sha256, size: ciphertext.length, sealedAt, stored: keys, indexCid: keys.indexCid })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'validation_error', details: error.errors }, { status: 400 })

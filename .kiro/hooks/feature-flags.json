@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Feature Flags Guard",
+      "trigger": "PostFileSave",
+      "description": "The core demo must pass with every Phase 2 flag on and with every flag off",
+      "matcher": "web/config/features\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "cd web && bun run test:e2e:flags",
+        "timeout": 1200
+      }
+    }
+  ]
+}

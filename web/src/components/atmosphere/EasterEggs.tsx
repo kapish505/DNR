@@ -43,11 +43,11 @@ function Ghost({ className = "" }: { className?: string }) {
     <svg viewBox="0 0 60 72" className={className} aria-hidden="true">
       <path
         d="M30 2C15 2 6 13 6 28v38l8-6 8 6 8-6 8 6 8-6 8 6V28C54 13 45 2 30 2z"
-        fill="rgba(231,225,214,0.9)"
+        fill="rgba(234,227,210,0.9)"
       />
-      <ellipse cx="22" cy="28" rx="3.4" ry="5" fill="#0B0B0D" />
-      <ellipse cx="38" cy="28" rx="3.4" ry="5" fill="#0B0B0D" />
-      <ellipse cx="30" cy="42" rx="4" ry="5.5" fill="#0B0B0D" />
+      <ellipse cx="22" cy="28" rx="3.4" ry="5" fill="#0A0F0C" />
+      <ellipse cx="38" cy="28" rx="3.4" ry="5" fill="#0A0F0C" />
+      <ellipse cx="30" cy="42" rx="4" ry="5.5" fill="#0A0F0C" />
     </svg>
   );
 }
@@ -159,8 +159,8 @@ export function EasterEggs() {
   useEffect(() => {
     console.log(
       "%c  ⚰  Do Not Resurrect  %c\nYou opened the crypt. The contracts are verified on Etherscan, the vault rule is hasValidPass().\nThe dead keep a few other secrets: try ↑ ↑ ↓ ↓ ← → ← → B A, or say boo.",
-      "font: 600 14px Georgia, serif; color: #0B0B0D; background: #E8A33D; padding: 4px 8px; border-radius: 4px;",
-      "color: #BDB6AA; font: 12px ui-monospace, monospace; line-height: 1.6;"
+      "font: 600 14px Georgia, serif; color: #0A0F0C; background: #E8A33D; padding: 4px 8px; border-radius: 4px;",
+      "color: #C4C9B8; font: 12px ui-monospace, monospace; line-height: 1.6;"
     );
   }, []);
 
@@ -182,13 +182,15 @@ export function EasterEggs() {
         </div>
       )}
 
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none fixed bottom-24 right-0 z-[55] transition-transform [transition-duration:1400ms] ease-out ${
-          peek ? "translate-x-[30%]" : "translate-x-[120%]"
-        }`}
-      >
-        <Ghost className="h-20 w-16 -rotate-12 opacity-80" />
+      {/* the ghost waits just past the right edge; the clip keeps it from widening the page */}
+      <div aria-hidden="true" className="pointer-events-none fixed bottom-24 right-0 z-[55] h-24 w-24 overflow-hidden">
+        <div
+          className={`absolute bottom-0 right-0 transition-transform [transition-duration:1400ms] ease-out ${
+            peek ? "translate-x-[30%]" : "translate-x-[120%]"
+          }`}
+        >
+          <Ghost className="h-20 w-16 -rotate-12 opacity-80" />
+        </div>
       </div>
 
       <div

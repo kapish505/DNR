@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createPublicClient, http, Address, recoverMessageAddress, keccak256, toHex } from 'viem'
-import { chain, rpcUrl } from '@/lib/chain'
+import { recoverMessageAddress, keccak256, toHex } from 'viem'
 import { z } from 'zod'
-import { summoningPassAbi } from '@/generated/abis'
 import { issueSessionToken, verifySessionToken } from '@/lib/sessionToken'
+import { verifyPass } from '@/lib/passCheck'
 import { streamPersona, personaConfigured, PersonaNotConfiguredError, type Turn } from '@/lib/persona'
 
 // Vercel Hobby allows up to 60s; the default 10s is too short for this route
@@ -30,33 +29,6 @@ const chatSchema = z.object({
   memories: z.array(z.string().max(4000)).max(200).default([]),
 })
 
-const publicClient = createPublicClient({
-  chain,
-  transport: http(rpcUrl),
-})
-
-async function verifyPass(passId: string): Promise<{ valid: boolean; grantee?: Address }> {
-  const isValid = await publicClient.readContract({
-    address: process.env.NEXT_PUBLIC_SUMMONING_PASS_ADDRESS as Address,
-    abi: summoningPassAbi,
-    functionName: 'isValid',
-    args: [BigInt(passId)],
-  })
-
-  if (!isValid) {
-    return { valid: false }
-  }
-
-  // Get grantee address
-  const passDetails = await publicClient.readContract({
-    address: process.env.NEXT_PUBLIC_SUMMONING_PASS_ADDRESS as Address,
-    abi: summoningPassAbi,
-    functionName: 'getPassDetails',
-    args: [BigInt(passId)],
-  })
-
-  return { valid: true, grantee: passDetails[1] }
-}
 
 export async function POST(req: NextRequest, { params }: { params: { passId: string } }) {
   try {
@@ -77,7 +49,7 @@ export async function POST(req: NextRequest, { params }: { params: { passId: str
       }
 
       // Verify pass is valid
-      const passCheck = await verifyPass(passId)
+      const passCheck = await verifyPass(passId, { retryIfInvalid: true })
       if (!passCheck.valid) {
         return NextResponse.json(
           { error: 'pass_invalid', message: 'Summoning pass is not valid' },
@@ -140,7 +112,7 @@ export async function POST(req: NextRequest, { params }: { params: { passId: str
     }
 
     // Re-verify pass is still valid
-    const passCheck = await verifyPass(passId)
+    const passCheck = await verifyPass(passId, { retryIfInvalid: true })
     if (!passCheck.valid) {
       return NextResponse.json(
         { type: 'revoked', message: 'Pass has been revoked or expired' },
@@ -156,15 +128,8 @@ export async function POST(req: NextRequest, { params }: { params: { passId: str
       )
     }
 
-    // Scope check: chat needs the text scope
-    const passDetails = await publicClient.readContract({
-      address: process.env.NEXT_PUBLIC_SUMMONING_PASS_ADDRESS as Address,
-      abi: summoningPassAbi,
-      functionName: 'getPassDetails',
-      args: [BigInt(passId)],
-    })
-    
-    const scopes = passDetails[3]
+    // Scope check: chat needs the text scope (from the same consistent reads as the validity check)
+    const scopes = passCheck.scopes ?? []
 
     // Refuse if pass lacks text scope
     if (!scopes.includes('text')) {
@@ -223,7 +188,7 @@ IMPORTANT RULES:
             const now = Date.now()
             if (now - lastValidityCheck >= VALIDITY_CHECK_INTERVAL_MS) {
               lastValidityCheck = now
-              if (!(await verifyPass(passId)).valid) {
+              if (!(await verifyPass(passId, { confirmInvalid: true })).valid) {
                 send(controller, { type: 'revoked', message: 'Pass revoked or expired during the conversation' })
                 controller.close()
                 return
@@ -235,7 +200,8 @@ IMPORTANT RULES:
           controller.close()
         } catch (error) {
           console.error('Persona streaming error:', error)
-          send(controller, { type: 'error', message: error instanceof Error ? error.message : 'Unknown error' })
+          const detail = error instanceof Error ? error.message : ''
+          send(controller, { type: 'error', error: /\(429\)|RESOURCE_EXHAUSTED|\(503\)|UNAVAILABLE|did not start answering/.test(detail) ? 'persona_busy' : 'persona_error' })
           controller.close()
         }
       },

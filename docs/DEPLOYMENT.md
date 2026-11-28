@@ -15,7 +15,7 @@ Render also works for the web app (one long-running instance, so even in-memory 
 
 ## Costs
 
-Everything above is on a free tier with no card. Gemini's free tier is rate limited (a few requests per minute on `gemini-2.5-flash`), which is plenty for a demo; if judges hit a 429, wait a minute or set `GEMINI_MODEL=gemini-2.5-flash-lite`.
+Everything above is on a free tier with no card. Gemini's free tier is rate limited. The app defaults to Flash-Lite (`gemini-flash-lite-latest`) because the full Flash model allowed only 20 requests a day on the free tier (checked 2026-11-27); if the default model is overloaded or out of quota, the app retries and falls back to `GEMINI_FALLBACK_MODEL`.
 
 ## 0. Supabase Storage and Gemini
 
@@ -47,10 +47,10 @@ Without these, the vault routes return 503 on Vercel instead of failing at rando
 | Variable | Value |
 |---|---|
 | `NEXT_PUBLIC_RPC_URL` | A free **Alchemy or Infura** Sepolia URL. The public `https://ethereum-sepolia-rpc.publicnode.com` works but rate-limits (HTTP 429) under load |
-| `NEXT_PUBLIC_RPC_URL_SECONDARY` | `https://sepolia.drpc.org` (must be a different provider) |
-| `NEXT_PUBLIC_CONSENT_TOKEN_ADDRESS` | `0xD16844671A58F1c9324E30C2B2d3a9C4000f1E57` |
-| `NEXT_PUBLIC_SUMMONING_PASS_ADDRESS` | `0xEcCcECbAa16938e2576B0593fb74abBeeB58082C` |
-| `NEXT_PUBLIC_DEPLOY_BLOCK` | `12184346` |
+| `NEXT_PUBLIC_RPC_URL_SECONDARY` | `https://sepolia.gateway.tenderly.co` (must be a different provider) |
+| `NEXT_PUBLIC_CONSENT_TOKEN_ADDRESS` | `0x1e69794e742D031a1536c7d037bd303aA28DD510` |
+| `NEXT_PUBLIC_SUMMONING_PASS_ADDRESS` | `0xfC5E26304B5Bb76BfAF896818e5C85eC343C73ae` |
+| `NEXT_PUBLIC_DEPLOY_BLOCK` | `12222026` |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | from the Privy dashboard |
 | `PRIVY_APP_SECRET` | from the Privy dashboard |
 | `NEXT_PUBLIC_VAULTGATE_URL` | your Vercel URL, e.g. `https://dnr.vercel.app` |
@@ -59,7 +59,22 @@ Without these, the vault routes return 503 on Vercel instead of failing at rando
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | from step 1 |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_BUCKET` | from step 0 (`vault`) |
 | `GEMINI_API_KEY` | from step 0 |
-| `GEMINI_MODEL` | optional, defaults to `gemini-2.5-flash` |
+| `GEMINI_MODEL` | optional, defaults to `gemini-flash-lite-latest` |
+| `NEXT_PUBLIC_FEATURES` | Phase 2 add-ons: `none` (default), `all`, or a list such as `deathProof,estateWallet,rslInterop,pwa`. `gasless` also needs Privy's TEE wallets and fee sponsorship turned on in the Privy dashboard |
+| `NEXT_PUBLIC_ERC6551_REGISTRY` | `0x000000006551c19487814612e58FE06813775758` (estate wallet) |
+| `NEXT_PUBLIC_ESTATE_IMPLEMENTATION` | `0x68Cf6166bA0dF606ED99f7d74B77dDd264743A8d` (estate wallet) |
+| `NEXT_PUBLIC_EAS_ADDRESS` | `0xC2679fBD37d54388Ce493F1DB75320D236e1815e` (death proof) |
+| `NEXT_PUBLIC_DEATH_SCHEMA` | `0x348ad19b2a29d413940566fbba6698b8b7235aec471b4ca8723fa54f9bef96ae` (death proof) |
+| `NEXT_PUBLIC_PQ_SCHEMA` | `0x962f2621dc905df66030d4fc46ba3bb82050dc6cdf010f594409a5db437ac8be` (post-quantum consent anchor) |
+| `NEXT_PUBLIC_DNR_REGISTRY` | `0xAFfF96E7BB6cE2181c8a13BEAE9D0f1D54c69a50` (specs 12 and 13) |
+| `NEXT_PUBLIC_PROVENANCE_RECORDER` | `0x38EbD1429D49882c99B73082F27B8881B5Fed9b6` (the recorder the registry accepts) |
+| `PINATA_JWT` | secret, spec 12 (`ipfsStorage`) |
+| `PINATA_GATEWAY` | optional, your Pinata dedicated gateway domain |
+| `PROVENANCE_RECORDER_KEY` | secret, spec 13: the funded key of the recorder address above |
+| `C2PA_SIGNER_CERT_CHAIN` | secret-ish, spec 13: base64 PEM chain (leaf, then the root in `web/public/provenance/dnr-root.pem`) |
+| `C2PA_SIGNER_KEY` | secret, spec 13: base64 PKCS#8 signing key |
+| `VOICE_CLONE_SPACE` | optional, spec 10: Hugging Face Space running Chatterbox (default `ResembleAI/Chatterbox`) |
+| `HF_TOKEN` | optional, spec 10: raises the Space's free GPU quota |
 | `FAUCET_PRIVATE_KEY` | a separate, funded Sepolia wallet (never the deployer) |
 | `FAUCET_DRIP_AMOUNT` | `0.01` |
 | `FAUCET_RATE_LIMIT_HOURS` | `1` |

@@ -43,13 +43,13 @@ export function Proof() {
   return (
     <section className="relative py-28">
       <div className="container">
-        <Reveal className="grid gap-10 rounded-2xl border border-bone/[0.08] bg-ash-900 p-8 sm:p-12 lg:grid-cols-[1.1fr_1fr]">
+        <Reveal className="grid grid-cols-1 gap-10 rounded-2xl border border-bone/[0.08] bg-ash-900 p-8 sm:p-12 lg:grid-cols-[1.1fr_1fr]">
           <div>
             <p className="eyebrow">Read live from Ethereum Sepolia</p>
             <dl className="mt-8 grid grid-cols-3 gap-6">
               {items.map((it) => (
                 <div key={it.label}>
-                  <dd className="font-display text-5xl text-bone [font-variant-numeric:lining-nums_tabular-nums] sm:text-6xl">
+                  <dd className="font-sans text-5xl font-light tracking-tight text-bone tabular-nums sm:text-6xl">
                     <CountUp value={it.value} />
                   </dd>
                   <dt className="mt-2 text-sm leading-snug text-ash-400">{it.label}</dt>
@@ -60,7 +60,7 @@ export function Proof() {
           <div className="space-y-4 text-sm leading-relaxed text-ash-200 lg:border-l lg:border-bone/[0.08] lg:pl-10">
             <p>
               <span className="text-bone">The chain is the authority.</span> Contracts are source-verified,
-              covered by 87 tests including fuzz and invariant runs, and every summoning is a public record in
+              covered by 138 tests including fuzz and invariant runs, and every summoning is a public record in
               the{" "}
               <Link href="/audit" className="text-bone underline decoration-bone/30 underline-offset-4 transition-colors duration-150 hover:decoration-bone">
                 Book of the Dead

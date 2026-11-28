@@ -1,11 +1,12 @@
 'use client'
 
-import { PrivyProvider } from '@privy-io/react-auth'
+import { PrivyProvider, usePrivy } from '@privy-io/react-auth'
 import { WagmiProvider, createConfig } from '@privy-io/wagmi'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http } from 'viem'
 import { chain, rpcUrl } from '@/lib/chain'
-import { ReactNode } from 'react'
+import { ReactNode, useEffect, useRef } from 'react'
+import { isOn } from '@config/features'
 
 const config = createConfig({
   chains: [chain],
@@ -36,6 +37,30 @@ function SetupNotice() {
   )
 }
 
+/**
+ * With `gasless` off, new embedded wallets need a little testnet ETH: ask the faucet once per
+ * session after sign-in (the server tops up only empty wallets and rate-limits per user).
+ * With `gasless` on, transactions are sponsored and the faucet is never called.
+ */
+function FaucetDrip() {
+  const { ready, authenticated, user, getAccessToken } = usePrivy()
+  const asked = useRef(false)
+  useEffect(() => {
+    if (isOn('gasless') || !ready || !authenticated || asked.current) return
+    const embedded = user?.linkedAccounts.some((a) => a.type === 'wallet' && a.walletClientType === 'privy')
+    if (!embedded) return // the wallet is still being created; this runs again when it appears
+    asked.current = true
+    getAccessToken()
+      .then((token) =>
+        token ? fetch('/api/faucet', { method: 'POST', headers: { authorization: `Bearer ${token}` } }) : undefined
+      )
+      .catch(() => {
+        // Best effort: a user who already has gas, or is rate-limited, needs nothing
+      })
+  }, [ready, authenticated, user, getAccessToken])
+  return null
+}
+
 export function Providers({ children }: { children: ReactNode }) {
   if (!privyConfigured) return <SetupNotice />
 
@@ -44,10 +69,13 @@ export function Providers({ children }: { children: ReactNode }) {
       appId={privyAppId}
       config={{
         loginMethods: ['email'],
+        // Privy v3: createOnLogin is per chain family; showWalletUIs replaces noPromptOnSignature
         embeddedWallets: {
-          createOnLogin: 'users-without-wallets',
-          noPromptOnSignature: true,
+          ethereum: { createOnLogin: 'users-without-wallets' },
+          showWalletUIs: false,
         },
+        defaultChain: chain,
+        supportedChains: [chain],
         appearance: {
           theme: 'dark',
           accentColor: '#E8A33D',
@@ -55,6 +83,7 @@ export function Providers({ children }: { children: ReactNode }) {
         },
       }}
     >
+      <FaucetDrip />
       <QueryClientProvider client={queryClient}>
         <WagmiProvider config={config}>{children}</WagmiProvider>
       </QueryClientProvider>

@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {ConsentToken} from "../../src/ConsentToken.sol";
+import {IEAS} from "../../src/interfaces/IEAS.sol";
 
 /// @title ConsentTokenFuzz
 /// @notice Fuzz tests for ConsentToken scope subsets, audience, purpose, expiry bounds
@@ -13,7 +14,7 @@ contract ConsentTokenFuzz is Test {
     address[] public heirs;
 
     function setUp() public {
-        token = new ConsentToken();
+        token = new ConsentToken(IEAS(address(0)), bytes32(0));
 
         heirs.push(address(0x10));
         heirs.push(address(0x11));

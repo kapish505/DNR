@@ -1,4 +1,5 @@
-import { useReadContract, useWriteContract, useWaitForTransactionReceipt } from 'wagmi';
+import { useReadContract, useWaitForTransactionReceipt } from 'wagmi';
+import { useDnrWrite } from './useDnrWrite';
 import { Address } from 'viem';
 import { summoningPassAbi } from '@/generated/abis';
 
@@ -56,8 +57,12 @@ export function usePassOwner(passId: bigint) {
   });
 }
 
+// Spec 11: measured on Sepolia (2026-11-27): ~5.81M gas at threshold 1 (verify + mint), vs ~3.46M in
+// Foundry. Fixed, so a lagging node's estimate cannot underprice it.
+const PROPOSE_WITH_PROOF_GAS_LIMIT = 8_000_000n;
+
 export function useProposePass() {
-  const { writeContract, data: hash, error, isPending } = useWriteContract();
+  const { writeContract, data: hash, error, isPending } = useDnrWrite();
   const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
     hash,
   });
@@ -69,7 +74,19 @@ export function useProposePass() {
     scopes: string[];
     audience: number;
     purpose: number;
+    /** Spec 11: a zero-knowledge proof that the request fits the token's private rules */
+    proof?: `0x${string}`;
   }) => {
+    if (params.proof) {
+      writeContract({
+        address: SUMMONING_PASS_ADDRESS,
+        abi: summoningPassAbi,
+        functionName: 'proposePassWithProof',
+        args: [params.consentTokenId, params.grantee, params.expiry, params.scopes, params.audience, params.purpose, params.proof],
+        gas: PROPOSE_WITH_PROOF_GAS_LIMIT,
+      });
+      return;
+    }
     writeContract({
       address: SUMMONING_PASS_ADDRESS,
       abi: summoningPassAbi,
@@ -95,8 +112,12 @@ export function useProposePass() {
   };
 }
 
+// Measured on Sepolia (2026-11-27): the final approval, which mints the pass, uses ~1.34-1.44M gas;
+// a threshold-1 proposal that mints measured ~2.13M (2026-11-28). 3M leaves room.
+const APPROVE_GAS_LIMIT = 3_000_000n;
+
 export function useApprovePass() {
-  const { writeContract, data: hash, error, isPending } = useWriteContract();
+  const { writeContract, data: hash, error, isPending } = useDnrWrite();
   const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
     hash,
   });
@@ -107,6 +128,8 @@ export function useApprovePass() {
       abi: summoningPassAbi,
       functionName: 'approvePass',
       args: [proposalId],
+      // The final approval also mints the pass: estimate on a lagging node prices only the cheap path
+      gas: APPROVE_GAS_LIMIT,
     });
   };
 
@@ -121,7 +144,7 @@ export function useApprovePass() {
 }
 
 export function useRevokePass() {
-  const { writeContract, data: hash, error, isPending } = useWriteContract();
+  const { writeContract, data: hash, error, isPending } = useDnrWrite();
   const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
     hash,
   });

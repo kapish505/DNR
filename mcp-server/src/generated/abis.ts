@@ -4,7 +4,18 @@
 export const consentTokenAbi = [
   {
     "type": "constructor",
-    "inputs": [],
+    "inputs": [
+      {
+        "name": "eas_",
+        "type": "address",
+        "internalType": "contract IEAS"
+      },
+      {
+        "name": "deathSchema_",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
     "stateMutability": "nonpayable"
   },
   {
@@ -16,6 +27,32 @@ export const consentTokenAbi = [
         "name": "",
         "type": "address",
         "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_CHALLENGE_WINDOW",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MIN_CHALLENGE_WINDOW",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
       }
     ],
     "stateMutability": "view"
@@ -69,6 +106,69 @@ export const consentTokenAbi = [
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "canReadRules",
+    "inputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "who",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "deathSchema",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "eas",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract IEAS"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "finalizeDeath",
+    "inputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -143,6 +243,55 @@ export const consentTokenAbi = [
         "name": "state",
         "type": "uint8",
         "internalType": "enum ConsentToken.State"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getDeathProof",
+    "inputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "registrars",
+        "type": "address[]",
+        "internalType": "address[]"
+      },
+      {
+        "name": "challengeWindow",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "claimOpenedAt",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "quorumAt",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "proofAt",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "proofUid",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "claimAttesters",
+        "type": "address[]",
+        "internalType": "address[]"
       }
     ],
     "stateMutability": "view"
@@ -360,6 +509,114 @@ export const consentTokenAbi = [
   },
   {
     "type": "function",
+    "name": "mintPrivate",
+    "inputs": [
+      {
+        "name": "commitment",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "expiry",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "heirs",
+        "type": "address[]",
+        "internalType": "address[]"
+      },
+      {
+        "name": "heirThreshold",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "heartbeatInterval",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "registrars",
+        "type": "address[]",
+        "internalType": "address[]"
+      },
+      {
+        "name": "challengeWindow",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "mintWithDeathProof",
+    "inputs": [
+      {
+        "name": "scopes",
+        "type": "string[]",
+        "internalType": "string[]"
+      },
+      {
+        "name": "audience",
+        "type": "uint8",
+        "internalType": "enum ConsentToken.Audience"
+      },
+      {
+        "name": "purpose",
+        "type": "uint8",
+        "internalType": "enum ConsentToken.Purpose"
+      },
+      {
+        "name": "expiry",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "heirs",
+        "type": "address[]",
+        "internalType": "address[]"
+      },
+      {
+        "name": "heirThreshold",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "heartbeatInterval",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "registrars",
+        "type": "address[]",
+        "internalType": "address[]"
+      },
+      {
+        "name": "challengeWindow",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "name",
     "inputs": [],
     "outputs": [
@@ -386,6 +643,25 @@ export const consentTokenAbi = [
         "name": "",
         "type": "address",
         "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "rulesCommitment",
+    "inputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "bytes32"
       }
     ],
     "stateMutability": "view"
@@ -454,6 +730,24 @@ export const consentTokenAbi = [
         "name": "approved",
         "type": "bool",
         "internalType": "bool"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "submitDeathProof",
+    "inputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "uid",
+        "type": "bytes32",
+        "internalType": "bytes32"
       }
     ],
     "outputs": [],
@@ -535,6 +829,29 @@ export const consentTokenAbi = [
   },
   {
     "type": "function",
+    "name": "updateDeathProof",
+    "inputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "registrars",
+        "type": "address[]",
+        "internalType": "address[]"
+      },
+      {
+        "name": "challengeWindow",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "updateHeirs",
     "inputs": [
       {
@@ -549,6 +866,29 @@ export const consentTokenAbi = [
       },
       {
         "name": "heirThreshold",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "updatePrivateRules",
+    "inputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "commitment",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "expiry",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -641,6 +981,81 @@ export const consentTokenAbi = [
   },
   {
     "type": "event",
+    "name": "ClaimCancelled",
+    "inputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "epoch",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "attesters",
+        "type": "address[]",
+        "indexed": false,
+        "internalType": "address[]"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "ClaimOpened",
+    "inputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "epoch",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "openedAt",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "ClaimQuorumReached",
+    "inputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "epoch",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "at",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "DeathAttestation",
     "inputs": [
       {
@@ -666,6 +1081,62 @@ export const consentTokenAbi = [
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "DeathProofConfigured",
+    "inputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "registrars",
+        "type": "address[]",
+        "indexed": false,
+        "internalType": "address[]"
+      },
+      {
+        "name": "challengeWindow",
+        "type": "uint64",
+        "indexed": false,
+        "internalType": "uint64"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "DeathProofSubmitted",
+    "inputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "epoch",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "uid",
+        "type": "bytes32",
+        "indexed": false,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "registrar",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
       }
     ],
     "anonymous": false
@@ -717,6 +1188,25 @@ export const consentTokenAbi = [
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "PrivateRulesSet",
+    "inputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "commitment",
+        "type": "bytes32",
+        "indexed": false,
+        "internalType": "bytes32"
       }
     ],
     "anonymous": false
@@ -794,6 +1284,32 @@ export const consentTokenAbi = [
   {
     "type": "error",
     "name": "AlreadyAttestedByThisHeir",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ChallengeWindowOpen",
+    "inputs": [
+      {
+        "name": "endsAt",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "ClaimIsOpen",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "DeathProofMissing",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "DeathProofNotEnabled",
     "inputs": []
   },
   {
@@ -911,6 +1427,21 @@ export const consentTokenAbi = [
   },
   {
     "type": "error",
+    "name": "InvalidChallengeWindow",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidCommitment",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidDeathProof",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "InvalidExpiry",
     "inputs": []
   },
@@ -931,12 +1462,27 @@ export const consentTokenAbi = [
   },
   {
     "type": "error",
+    "name": "InvalidRegistrars",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "NoOpenClaim",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "OnlyOwner",
     "inputs": []
   },
   {
     "type": "error",
     "name": "OnlyOwnerCanHeartbeat",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "QuorumNotReached",
     "inputs": []
   },
   {
@@ -972,6 +1518,21 @@ export const summoningPassAbi = [
     "inputs": [
       {
         "name": "_consentToken",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "_estateRegistry",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "_estateImplementation",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "_rulesVerifier",
         "type": "address",
         "internalType": "address"
       }
@@ -1037,6 +1598,88 @@ export const summoningPassAbi = [
         "name": "",
         "type": "address",
         "internalType": "contract ConsentToken"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "estateImplementation",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "estateOf",
+    "inputs": [
+      {
+        "name": "consentTokenId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "estateRegistry",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract IERC6551Registry"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "feePaid",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "amount",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "payer",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "feesEnabled",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
       }
     ],
     "stateMutability": "view"
@@ -1302,6 +1945,19 @@ export const summoningPassAbi = [
   },
   {
     "type": "function",
+    "name": "payPassFee",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "payable"
+  },
+  {
+    "type": "function",
     "name": "proposePass",
     "inputs": [
       {
@@ -1346,6 +2002,87 @@ export const summoningPassAbi = [
   },
   {
     "type": "function",
+    "name": "proposePassWithProof",
+    "inputs": [
+      {
+        "name": "consentTokenId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "grantee",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "expiry",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "scopes",
+        "type": "string[]",
+        "internalType": "string[]"
+      },
+      {
+        "name": "audience",
+        "type": "uint8",
+        "internalType": "enum ConsentToken.Audience"
+      },
+      {
+        "name": "purpose",
+        "type": "uint8",
+        "internalType": "enum ConsentToken.Purpose"
+      },
+      {
+        "name": "proof",
+        "type": "bytes",
+        "internalType": "bytes"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "refundPassFee",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "requiredFee",
+    "inputs": [
+      {
+        "name": "consentTokenId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "revokePass",
     "inputs": [
       {
@@ -1356,6 +2093,19 @@ export const summoningPassAbi = [
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "rulesVerifier",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract IPrivateRulesVerifier"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -1407,6 +2157,25 @@ export const summoningPassAbi = [
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "scopeMask",
+    "inputs": [
+      {
+        "name": "scopes",
+        "type": "string[]",
+        "internalType": "string[]"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "mask",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "pure"
   },
   {
     "type": "function",
@@ -1587,6 +2356,81 @@ export const summoningPassAbi = [
       },
       {
         "name": "requiredApprovals",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "PassFeeForwarded",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "estate",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "PassFeePaid",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "payer",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "PassFeeRefunded",
+    "inputs": [
+      {
+        "name": "proposalId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "payer",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -1898,6 +2742,27 @@ export const summoningPassAbi = [
   },
   {
     "type": "error",
+    "name": "FeeNotPaid",
+    "inputs": [
+      {
+        "name": "required",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "FeeTransferFailed",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "FeesDisabled",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "GranteeMustBeHeir",
     "inputs": []
   },
@@ -1913,6 +2778,21 @@ export const summoningPassAbi = [
   },
   {
     "type": "error",
+    "name": "InvalidRulesProof",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "NotFeePayer",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "NotRefundable",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "PassDoesNotExist",
     "inputs": []
   },
@@ -1923,12 +2803,32 @@ export const summoningPassAbi = [
   },
   {
     "type": "error",
+    "name": "PrivatePassIsFree",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "PrivateRulesDisabled",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ProofRequired",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "ProposalAlreadyExecuted",
     "inputs": []
   },
   {
     "type": "error",
     "name": "ProposalNotFound",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "RulesArePublic",
     "inputs": []
   },
   {
@@ -1946,12 +2846,19 @@ export const summoningPassAbi = [
 // Function selectors (computed from ABI with viem toFunctionSelector)
 export const consentTokenSelectors = {
   "ESTATE_CUSTODY": "0x8b854019",
+  "MAX_CHALLENGE_WINDOW": "0x51586ecb",
+  "MIN_CHALLENGE_WINDOW": "0x0bdc203b",
   "approve": "0x095ea7b3",
   "attestDeath": "0xb9683678",
   "balanceOf": "0x70a08231",
+  "canReadRules": "0x5abfca7a",
+  "deathSchema": "0x431f847a",
+  "eas": "0x8150864d",
+  "finalizeDeath": "0xc20a4935",
   "getApproved": "0x081812fc",
   "getAttestationEpoch": "0xfd2dca42",
   "getConsentRules": "0x951574b3",
+  "getDeathProof": "0xff28f301",
   "getHeartbeatConfig": "0x98a92583",
   "hasAttestedDeath": "0x4e8c89de",
   "heartbeat": "0x6e029ad1",
@@ -1960,15 +2867,21 @@ export const consentTokenSelectors = {
   "isHeir": "0x05ce47fa",
   "locked": "0xb45a3c0e",
   "mint": "0x973dc7fc",
+  "mintPrivate": "0x3dec3721",
+  "mintWithDeathProof": "0xf42edbad",
   "name": "0x06fdde03",
   "ownerOf": "0x6352211e",
+  "rulesCommitment": "0x6dea4b5c",
   "safeTransferFrom": "0xb88d4fde",
   "setApprovalForAll": "0xa22cb465",
+  "submitDeathProof": "0x6f8dc0a3",
   "supportsInterface": "0x01ffc9a7",
   "symbol": "0x95d89b41",
   "tokenURI": "0xc87b56dd",
   "transferFrom": "0x23b872dd",
+  "updateDeathProof": "0x4595ff0a",
   "updateHeirs": "0x6abe1c71",
+  "updatePrivateRules": "0xbb4554bc",
   "updateRules": "0xddc72ee6"
 } as const
 
@@ -1977,6 +2890,11 @@ export const summoningPassSelectors = {
   "approvePass": "0x67a5ee35",
   "balanceOf": "0x70a08231",
   "consentToken": "0x83e37738",
+  "estateImplementation": "0x76cae2b3",
+  "estateOf": "0x2b743865",
+  "estateRegistry": "0xe387d31a",
+  "feePaid": "0x4c029bcd",
+  "feesEnabled": "0xa64e4f8a",
   "getApproved": "0x081812fc",
   "getPassDetails": "0xbf183c96",
   "getProposal": "0xc7f758a8",
@@ -1987,9 +2905,15 @@ export const summoningPassSelectors = {
   "name": "0x06fdde03",
   "ownerOf": "0x6352211e",
   "passesOf": "0xbdfcfaff",
+  "payPassFee": "0xd717c296",
   "proposePass": "0xf4731e02",
+  "proposePassWithProof": "0xdb6e91f0",
+  "refundPassFee": "0x845224f3",
+  "requiredFee": "0x8d11edb1",
   "revokePass": "0xbc5e3501",
+  "rulesVerifier": "0x2fe62436",
   "safeTransferFrom": "0xb88d4fde",
+  "scopeMask": "0xfd6ac312",
   "setApprovalForAll": "0xa22cb465",
   "supportsInterface": "0x01ffc9a7",
   "symbol": "0x95d89b41",

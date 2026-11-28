@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { usePrivy } from "@privy-io/react-auth";
-import { useParams, useRouter } from "next/navigation";
+import { notFound, useParams, useRouter } from "next/navigation";
 import { useAccount, useSignMessage } from "wagmi";
 import Link from "next/link";
 import { SignInGate } from "@/components/SignInGate";
@@ -15,7 +15,10 @@ import { Ghost } from "@/components/svg/Ghost";
 import { User } from "@/components/svg/User";
 import { Speaker } from "@/components/svg/Speaker";
 import { txUrl } from "@/lib/chain";
-import { openVault } from "@/lib/vault/client";
+import { openVault, openVaultBytes } from "@/lib/vault/client";
+import { isOn } from "@config/features";
+import { bytesToBase64, base64ToBytes } from "@/lib/vault/crypto";
+import { friendlyError } from "@/lib/errors";
 
 interface Message {
   role: "user" | "assistant";
@@ -28,6 +31,8 @@ export default function SeancePage() {
   const { signMessageAsync } = useSignMessage();
   const params = useParams();
   const router = useRouter();
+  // A mistyped id gets the headstone 404, not a crash
+  if (!/^\d+$/.test(String(params.passId))) notFound();
   const passId = BigInt(params.passId as string);
 
   // Contract reads with refetch every 2s for live validity
@@ -43,7 +48,15 @@ export default function SeancePage() {
   const [passRevoked, setPassRevoked] = useState(false);
   const [revokeHash, setRevokeHash] = useState<string | null>(null);
   const [showRevocationMessage, setShowRevocationMessage] = useState(false);
+  // A failure that is not a revocation: shown as a note from the medium, never silently dropped
+  const [hiccup, setHiccup] = useState<string | null>(null);
   const [playingMessageIndex, setPlayingMessageIndex] = useState<number | null>(null);
+  // Spec 10: the owner's own voice sample, opened from the vault for this pass (null = stock voice)
+  const voiceSample = useRef<string | null>(null);
+  const [ownVoice, setOwnVoice] = useState(false);
+  const [voiced, setVoiced] = useState<Record<number, { url: string; manifestHash: string }>>({});
+  const [voicing, setVoicing] = useState<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [memories, setMemories] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const validityCheckInterval = useRef<NodeJS.Timeout>();
@@ -115,10 +128,25 @@ export default function SeancePage() {
             if (released.length === 0) vaultNote = "The vault is empty.";
           } catch (vaultError) {
             console.error("Vault read failed:", vaultError);
-            vaultNote =
-              vaultError instanceof Error ? vaultError.message : "The vault could not be opened.";
+            vaultNote = friendlyError(vaultError, "The vault would not open.");
           }
         }
+        // Spec 10: with the voice scope, open the owner's own voice sample (absent = stock voice)
+        if (isOn("ownVoice") && scopes.includes("voice")) {
+          try {
+            const sample = await openVaultBytes({
+              passId: passId.toString(),
+              scope: "voice",
+              granteeAddress: address!,
+              signMessage: (message) => signMessageAsync({ message }),
+            });
+            voiceSample.current = bytesToBase64(sample);
+            setOwnVoice(true);
+          } catch (voiceError) {
+            console.info("No own voice for this pass:", voiceError);
+          }
+        }
+
         setMemories(released);
         setInitialized(true);
 
@@ -134,7 +162,7 @@ export default function SeancePage() {
         ]);
       } catch (error) {
         console.error("Seance initialization failed:", error);
-        setShowRevocationMessage(true);
+        setHiccup(friendlyError(error, "The candle would not light. Refresh to try again."));
       }
     };
 
@@ -179,10 +207,47 @@ export default function SeancePage() {
     window.speechSynthesis.speak(utterance);
   };
 
+  // Specs 10 and 13: the reply in the owner's own voice, made and signed on the server for this pass
+  const playOwnVoice = async (text: string, index: number) => {
+    const ready = voiced[index];
+    const play = (url: string) => {
+      audioRef.current?.pause();
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => setPlayingMessageIndex(null);
+      setPlayingMessageIndex(index);
+      void audio.play();
+    };
+    if (ready) return play(ready.url);
+    if (!voiceSample.current || !sessionToken) return playVoice(text, index);
+    setVoicing(index);
+    try {
+      const res = await fetch(`/api/voice/${passId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionToken, text: text.replace(/\s*[—-]\s*Synthetic recreation.*$/s, ""), sample: voiceSample.current }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        if (out.error === "pass_invalid") setPassRevoked(true);
+        setHiccup(out.message || "Their voice is resting. Here it is in a stock voice.");
+        return playVoice(text, index);
+      }
+      const url = URL.createObjectURL(new Blob([new Uint8Array(base64ToBytes(out.audio))], { type: "audio/wav" }));
+      setVoiced((v) => ({ ...v, [index]: { url, manifestHash: out.manifestHash } }));
+      play(url);
+    } catch {
+      playVoice(text, index);
+    } finally {
+      setVoicing(null);
+    }
+  };
+
   // A revoked or expired pass silences the voice mid-word, like the text
   useEffect(() => {
-    if ((passRevoked || isValid === false) && typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
+    if (passRevoked || isValid === false) {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+      audioRef.current?.pause();
       setPlayingMessageIndex(null);
     }
   }, [passRevoked, isValid]);
@@ -202,7 +267,9 @@ export default function SeancePage() {
 
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
+    setHiccup(null);
     setStreaming(true);
+    let placeholderAdded = false;
 
     try {
       // Build messages array for API
@@ -228,7 +295,7 @@ export default function SeancePage() {
           setShowRevocationMessage(true);
           return;
         }
-        throw new Error("Failed to get response");
+        throw Object.assign(new Error(error.message || "No answer came"), { code: error.error, status: response.status });
       }
 
       // Stream response
@@ -237,6 +304,7 @@ export default function SeancePage() {
       let assistantContent = "";
 
       // Add assistant message placeholder
+      placeholderAdded = true;
       setMessages((prev) => [
         ...prev,
         {
@@ -273,6 +341,8 @@ export default function SeancePage() {
                   };
                   return updated;
                 });
+              } else if (parsed.type === "error") {
+                setHiccup(friendlyError(parsed.error, "The medium lost the thread. Ask again."));
               } else if (parsed.type === "revoked") {
                 setPassRevoked(true);
                 setRevokeHash(parsed.revokeHash || null);
@@ -297,9 +367,14 @@ export default function SeancePage() {
       }
     } catch (error) {
       console.error("Failed to send message:", error);
-      setShowRevocationMessage(true);
-      // Remove placeholder message
-      setMessages((prev) => prev.slice(0, -1));
+      setHiccup(friendlyError(error, "The medium lost the thread. Ask again."));
+      // Remove the empty placeholder, keep what the visitor said
+      if (placeholderAdded) {
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          return last?.role === "assistant" && !last.content.join("") ? prev.slice(0, -1) : prev;
+        });
+      }
     } finally {
       setStreaming(false);
     }
@@ -344,6 +419,15 @@ export default function SeancePage() {
       "This candle has gone out",
       `The pass was ${passRevoked ? "revoked" : "revoked or has expired"}. Nothing more will be said under it.`,
       <Link href={`/consent/${consentTokenId}`} className="btn-secondary">View the record</Link>,
+      <Candle lit={false} className="h-28 w-14" />
+    );
+  }
+
+  if (!initialized && hiccup) {
+    return panel(
+      "The candle sputtered",
+      hiccup,
+      <button onClick={() => window.location.reload()} className="btn-primary">Light it again</button>,
       <Candle lit={false} className="h-28 w-14" />
     );
   }
@@ -406,19 +490,36 @@ export default function SeancePage() {
                 <div className="min-w-0 flex-1">
                   <p className="whitespace-pre-wrap font-display text-2xl leading-snug text-bone">{message.content.join("")}</p>
                   {scopes.includes("voice") && !silenced && message.content.join("") && (
-                    <button
-                      onClick={() => playVoice(message.content.join(""), index)}
-                      disabled={playingMessageIndex !== null}
-                      className="mt-3 inline-flex items-center gap-2 text-sm text-ash-400 transition-colors duration-150 hover:text-bone disabled:opacity-50"
-                    >
-                      <Speaker className={`h-4 w-4 ${playingMessageIndex === index ? "animate-pulse" : ""}`} muted={false} />
-                      {playingMessageIndex === index ? "Speaking…" : "Hear it"}
-                    </button>
+                    <div className="mt-3 flex flex-wrap items-center gap-4">
+                      <button
+                        onClick={() => (ownVoice ? playOwnVoice(message.content.join(""), index) : playVoice(message.content.join(""), index))}
+                        disabled={playingMessageIndex !== null || voicing !== null}
+                        className="inline-flex items-center gap-2 text-sm text-ash-400 transition-colors duration-150 hover:text-bone disabled:opacity-50"
+                      >
+                        <Speaker className={`h-4 w-4 ${playingMessageIndex === index || voicing === index ? "animate-pulse" : ""}`} muted={false} />
+                        {voicing === index ? "Finding their voice… (up to a minute)" : playingMessageIndex === index ? "Speaking…" : ownVoice ? "Hear it in their voice" : "Hear it"}
+                      </button>
+                      {voiced[index] && (
+                        <a
+                          href={voiced[index].url}
+                          download={`dnr-pass-${passId}-reply-${index}.wav`}
+                          className="text-sm text-ash-400 underline decoration-bone/30 underline-offset-4 hover:text-bone"
+                        >
+                          Download (signed, AI-generated)
+                        </a>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
             );
           })}
+          {hiccup && !silenced && (
+            <div className="flex gap-4 animate-ink" role="alert">
+              <Ghost className="mt-1 h-6 w-6 shrink-0 text-bone/60" />
+              <p className="font-display text-lg italic text-ash-200">{hiccup}</p>
+            </div>
+          )}
           {streaming && !silenced && (
             <div className="flex items-center gap-3 text-ash-400" aria-live="polite">
               <Ghost className="h-6 w-6" animated />

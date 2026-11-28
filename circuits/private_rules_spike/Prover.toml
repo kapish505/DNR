@@ -1,0 +1,5 @@
+audience = "1"
+purpose = "0"
+salt = "12345"
+commitment = "0x068afc6b835c8810077c07ba4332344a2fac283a9f4af065adcb9142b59d0552"
+requested_purpose = "0"

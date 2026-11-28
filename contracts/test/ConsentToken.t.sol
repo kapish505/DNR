@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {ConsentToken} from "../src/ConsentToken.sol";
+import {IEAS} from "../src/interfaces/IEAS.sol";
 
 contract ConsentTokenTest is Test {
     ConsentToken public token;
@@ -25,7 +26,7 @@ contract ConsentTokenTest is Test {
     event StateChanged(uint256 indexed tokenId, ConsentToken.State newState);
 
     function setUp() public {
-        token = new ConsentToken();
+        token = new ConsentToken(IEAS(address(0)), bytes32(0));
         
         scopes.push("text");
         scopes.push("likeness");

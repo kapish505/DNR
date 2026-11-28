@@ -61,9 +61,9 @@ jobs:
         run: bun run build
         env:
           NEXT_PUBLIC_RPC_URL: https://ethereum-sepolia-rpc.publicnode.com
-          NEXT_PUBLIC_CONSENT_TOKEN_ADDRESS: '0xD16844671A58F1c9324E30C2B2d3a9C4000f1E57'
-          NEXT_PUBLIC_SUMMONING_PASS_ADDRESS: '0xEcCcECbAa16938e2576B0593fb74abBeeB58082C'
-          NEXT_PUBLIC_DEPLOY_BLOCK: '12184346'
+          NEXT_PUBLIC_CONSENT_TOKEN_ADDRESS: '0x1e69794e742D031a1536c7d037bd303aA28DD510'
+          NEXT_PUBLIC_SUMMONING_PASS_ADDRESS: '0xfC5E26304B5Bb76BfAF896818e5C85eC343C73ae'
+          NEXT_PUBLIC_DEPLOY_BLOCK: '12222026'
 
       # API contract tests against the deployed Sepolia contracts (no login needed)
       - name: Playwright API tests
@@ -75,5 +75,5 @@ jobs:
           E2E_BASE_URL=http://localhost:3000 bunx playwright test tests/api.spec.ts --project=desktop
         env:
           NEXT_PUBLIC_RPC_URL: https://ethereum-sepolia-rpc.publicnode.com
-          NEXT_PUBLIC_CONSENT_TOKEN_ADDRESS: '0xD16844671A58F1c9324E30C2B2d3a9C4000f1E57'
-          NEXT_PUBLIC_SUMMONING_PASS_ADDRESS: '0xEcCcECbAa16938e2576B0593fb74abBeeB58082C'
+          NEXT_PUBLIC_CONSENT_TOKEN_ADDRESS: '0x1e69794e742D031a1536c7d037bd303aA28DD510'
+          NEXT_PUBLIC_SUMMONING_PASS_ADDRESS: '0xfC5E26304B5Bb76BfAF896818e5C85eC343C73ae'

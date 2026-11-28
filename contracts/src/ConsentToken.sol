@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {IERC5192} from "./interfaces/IERC5192.sol";
+import {IEAS, Attestation} from "./interfaces/IEAS.sol";
 
 /// @title ConsentToken
 /// @notice ERC-721 + ERC-5192 soulbound token representing afterlife consent rules
@@ -36,6 +37,17 @@ contract ConsentToken is ERC721, IERC5192 {
         State state;
     }
 
+    /// Spec 8 (death proof). Enabled when registrars is non-empty.
+    struct DeathProof {
+        address[] registrars; // 1-3 addresses the owner trusts to attest the death (registry or notary stand-in)
+        uint64 challengeWindow; // seconds the owner has to cancel a fully proven claim
+        uint64 claimOpenedAt; // 0 = no open claim
+        uint64 quorumAt; // when N heirs had attested on the open claim
+        uint64 proofAt; // when a valid registrar attestation was submitted
+        bytes32 proofUid; // the EAS attestation UID
+        address[] claimAttesters; // heirs who attested on the open claim (flagged if it is cancelled)
+    }
+
     struct HeartbeatConfig {
         uint256 lastHeartbeat;
         uint256 interval; // Seconds between heartbeats (minimum 60)
@@ -64,6 +76,16 @@ contract ConsentToken is ERC721, IERC5192 {
     error InvalidExpiry();
     error EmptyScopes();
     error InvalidInterval();
+    error DeathProofNotEnabled();
+    error NoOpenClaim();
+    error ClaimIsOpen();
+    error QuorumNotReached();
+    error DeathProofMissing();
+    error InvalidDeathProof();
+    error ChallengeWindowOpen(uint256 endsAt);
+    error InvalidRegistrars();
+    error InvalidChallengeWindow();
+    error InvalidCommitment();
 
     /*//////////////////////////////////////////////////////////////
                                 EVENTS
@@ -74,6 +96,14 @@ contract ConsentToken is ERC721, IERC5192 {
     event StateChanged(uint256 indexed tokenId, State newState);
     event RulesUpdated(uint256 indexed tokenId);
     event HeirsUpdated(uint256 indexed tokenId);
+    event DeathProofConfigured(uint256 indexed tokenId, address[] registrars, uint64 challengeWindow);
+    event ClaimOpened(uint256 indexed tokenId, uint256 indexed epoch, uint256 openedAt);
+    event ClaimQuorumReached(uint256 indexed tokenId, uint256 indexed epoch, uint256 at);
+    event DeathProofSubmitted(uint256 indexed tokenId, uint256 indexed epoch, bytes32 uid, address indexed registrar);
+    /// Emitted when the owner shows they are alive during a claim. `attesters` are the heirs who attested on it.
+    event ClaimCancelled(uint256 indexed tokenId, uint256 indexed epoch, address[] attesters);
+    /// Spec 11: the token's rules are private; only this commitment is on chain (zero = rules are public again)
+    event PrivateRulesSet(uint256 indexed tokenId, bytes32 commitment);
 
     /*//////////////////////////////////////////////////////////////
                                 STORAGE
@@ -88,11 +118,29 @@ contract ConsentToken is ERC721, IERC5192 {
     /// @dev Prevents deceased owner's compromised key from moving the token
     address public constant ESTATE_CUSTODY = address(0xDeaD0000000000000000000000000000DeCEa5ed);
 
+    mapping(uint256 => DeathProof) private _deathProof;
+
+    /// Ethereum Attestation Service and DNR's death schema ("address consentToken,uint256 tokenId")
+    IEAS public immutable eas;
+    bytes32 public immutable deathSchema;
+
+    /// Spec 11: Poseidon(scopes bitmask, audience, purpose, salt) for tokens with private rules, else zero
+    mapping(uint256 => bytes32) private _rulesCommitment;
+    /// The BN254 scalar field: a commitment must be a field element to be a proof's public input
+    uint256 private constant SNARK_FIELD =
+        21888242871839275222246405745257275088548364400416034343698204186575808495617;
+
+    uint64 public constant MIN_CHALLENGE_WINDOW = 120; // 2 minutes (demo mode)
+    uint64 public constant MAX_CHALLENGE_WINDOW = 30 days;
+
     /*//////////////////////////////////////////////////////////////
                               CONSTRUCTOR
     //////////////////////////////////////////////////////////////*/
 
-    constructor() ERC721("Do Not Resurrect Consent", "DNR") {}
+    constructor(IEAS eas_, bytes32 deathSchema_) ERC721("Do Not Resurrect Consent", "DNR") {
+        eas = eas_;
+        deathSchema = deathSchema_;
+    }
 
     /*//////////////////////////////////////////////////////////////
                             MINT FUNCTION
@@ -116,8 +164,101 @@ contract ConsentToken is ERC721, IERC5192 {
         uint256 heirThreshold,
         uint256 heartbeatInterval
     ) external returns (uint256 tokenId) {
-        // Input validation
         if (scopes.length == 0) revert EmptyScopes();
+        tokenId = _mintConsent(scopes, audience, purpose, expiry, heirs, heirThreshold, heartbeatInterval);
+    }
+
+    /// @notice Mint with death proof (spec 8): DECEASED then also needs a registrar's EAS
+    /// attestation and an unchallenged window after the heirs' quorum
+    function mintWithDeathProof(
+        string[] memory scopes,
+        Audience audience,
+        Purpose purpose,
+        uint256 expiry,
+        address[] memory heirs,
+        uint256 heirThreshold,
+        uint256 heartbeatInterval,
+        address[] memory registrars,
+        uint64 challengeWindow
+    ) external returns (uint256 tokenId) {
+        if (scopes.length == 0) revert EmptyScopes();
+        _validateDeathProof(registrars, challengeWindow);
+        tokenId = _mintConsent(scopes, audience, purpose, expiry, heirs, heirThreshold, heartbeatInterval);
+        _setDeathProof(tokenId, registrars, challengeWindow);
+    }
+
+    /// @notice Spec 11: mint with private rules. Only `commitment` = Poseidon(scopes bitmask, audience,
+    /// purpose, salt) goes on chain; heirs prove a pass request fits it (SummoningPass.proposePassWithProof).
+    /// `registrars` empty = no death proof; otherwise as mintWithDeathProof.
+    function mintPrivate(
+        bytes32 commitment,
+        uint256 expiry,
+        address[] memory heirs,
+        uint256 heirThreshold,
+        uint256 heartbeatInterval,
+        address[] memory registrars,
+        uint64 challengeWindow
+    ) external returns (uint256 tokenId) {
+        _validateCommitment(commitment);
+        if (registrars.length > 0) _validateDeathProof(registrars, challengeWindow);
+        uint256 nextId = _nextTokenId;
+        _rulesCommitment[nextId] = commitment;
+        emit PrivateRulesSet(nextId, commitment);
+        // Scopes, audience and purpose stay at their zero values: they are not the rules
+        tokenId = _mintConsent(new string[](0), Audience.FAMILY_ONLY, Purpose.PRIVATE, expiry, heirs, heirThreshold, heartbeatInterval);
+        if (registrars.length > 0) _setDeathProof(tokenId, registrars, challengeWindow);
+    }
+
+    /// @notice Spec 11: replace a token's rules with private ones (or a new commitment) while ALIVE
+    function updatePrivateRules(uint256 tokenId, bytes32 commitment, uint256 expiry) external {
+        if (ownerOf(tokenId) != msg.sender) revert OnlyOwner();
+        if (_consentRules[tokenId].state != State.ALIVE) revert TokenNotAlive();
+        _validateCommitment(commitment);
+        if (expiry <= block.timestamp) revert InvalidExpiry();
+
+        ConsentRules storage rules = _consentRules[tokenId];
+        delete rules.scopes;
+        rules.audience = Audience.FAMILY_ONLY;
+        rules.purpose = Purpose.PRIVATE;
+        rules.expiry = expiry;
+        _rulesCommitment[tokenId] = commitment;
+
+        emit PrivateRulesSet(tokenId, commitment);
+        emit RulesUpdated(tokenId);
+    }
+
+    /// @notice Spec 11: the private-rules commitment, or zero when the rules are public
+    function rulesCommitment(uint256 tokenId) external view returns (bytes32) {
+        return _rulesCommitment[tokenId];
+    }
+
+    /// @notice Spec 11: who may read a token's private rules (the vault's Kavach condition):
+    /// the owner, or a designated heir
+    function canReadRules(uint256 tokenId, address who) external view returns (bool) {
+        return who != address(0) && who != ESTATE_CUSTODY && (_ownerOf(tokenId) == who || _isHeir[tokenId][who]);
+    }
+
+    function _validateCommitment(bytes32 commitment) private pure {
+        if (commitment == bytes32(0) || uint256(commitment) >= SNARK_FIELD) revert InvalidCommitment();
+    }
+
+    function _setDeathProof(uint256 tokenId, address[] memory registrars, uint64 challengeWindow) private {
+        DeathProof storage proof = _deathProof[tokenId];
+        proof.registrars = registrars;
+        proof.challengeWindow = challengeWindow;
+        emit DeathProofConfigured(tokenId, registrars, challengeWindow);
+    }
+
+    function _mintConsent(
+        string[] memory scopes,
+        Audience audience,
+        Purpose purpose,
+        uint256 expiry,
+        address[] memory heirs,
+        uint256 heirThreshold,
+        uint256 heartbeatInterval
+    ) internal returns (uint256 tokenId) {
+        // Input validation (callers check scopes: private-rules tokens store none)
         if (expiry <= block.timestamp) revert InvalidExpiry();
         if (heirThreshold == 0 || heirThreshold > heirs.length) {
             revert InvalidHeirThreshold();
@@ -172,7 +313,10 @@ contract ConsentToken is ERC721, IERC5192 {
 
         HeartbeatConfig storage config = _heartbeatConfig[tokenId];
         config.lastHeartbeat = block.timestamp;
-        
+
+        // Spec 8: the owner is alive, so any open death claim is cancelled and its attesters flagged
+        _cancelClaim(tokenId, config.attestationEpoch);
+
         // Invalidate all prior attestations by incrementing epoch
         config.attestationEpoch++;
         config.attestationCount = 0;
@@ -214,17 +358,163 @@ contract ConsentToken is ERC721, IERC5192 {
 
         emit DeathAttestation(tokenId, msg.sender, config.attestationCount, currentEpoch);
 
+        DeathProof storage proof = _deathProof[tokenId];
+        if (proof.registrars.length > 0) {
+            // Spec 8: attestations open and build a claim; they never make DECEASED on their own
+            if (proof.claimOpenedAt == 0) {
+                proof.claimOpenedAt = uint64(block.timestamp);
+                emit ClaimOpened(tokenId, currentEpoch, block.timestamp);
+            }
+            proof.claimAttesters.push(msg.sender);
+            if (proof.quorumAt == 0 && config.attestationCount >= config.heirThreshold) {
+                proof.quorumAt = uint64(block.timestamp);
+                emit ClaimQuorumReached(tokenId, currentEpoch, block.timestamp);
+            }
+            return;
+        }
+
         // Check if threshold reached
         if (config.attestationCount >= config.heirThreshold) {
-            rules.state = State.DECEASED;
-            emit StateChanged(tokenId, State.DECEASED);
-            emit Unlocked(tokenId);
-            
-            // Transfer to estate custody to prevent deceased owner from moving token
-            // CEI: state changes complete, now external call
-            address originalOwner = ownerOf(tokenId);
-            _update(ESTATE_CUSTODY, tokenId, originalOwner);
+            _markDeceased(tokenId);
         }
+    }
+
+    /*//////////////////////////////////////////////////////////////
+                        DEATH PROOF (SPEC 8)
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Attach a registrar's EAS death attestation to the open claim. Anyone may submit it.
+    function submitDeathProof(uint256 tokenId, bytes32 uid) external {
+        if (_consentRules[tokenId].state != State.ALIVE) revert TokenNotAlive();
+        DeathProof storage proof = _deathProof[tokenId];
+        if (proof.registrars.length == 0) revert DeathProofNotEnabled();
+        if (proof.claimOpenedAt == 0) revert NoOpenClaim();
+
+        address registrar = _checkDeathProof(tokenId, uid, proof);
+        proof.proofUid = uid;
+        if (proof.proofAt == 0) proof.proofAt = uint64(block.timestamp);
+        emit DeathProofSubmitted(tokenId, _heartbeatConfig[tokenId].attestationEpoch, uid, registrar);
+    }
+
+    /// @notice Make a death-proof token DECEASED once quorum, registrar proof and an
+    /// unchallenged window all hold. Anyone may call it.
+    function finalizeDeath(uint256 tokenId) external {
+        if (_consentRules[tokenId].state != State.ALIVE) revert TokenNotAlive();
+        DeathProof storage proof = _deathProof[tokenId];
+        if (proof.registrars.length == 0) revert DeathProofNotEnabled();
+        if (proof.claimOpenedAt == 0) revert NoOpenClaim();
+        if (proof.quorumAt == 0) revert QuorumNotReached();
+        if (proof.proofUid == bytes32(0)) revert DeathProofMissing();
+        // Re-check: the attestation may have been revoked or expired since it was submitted
+        _checkDeathProof(tokenId, proof.proofUid, proof);
+
+        uint256 start = proof.quorumAt > proof.proofAt ? proof.quorumAt : proof.proofAt;
+        uint256 endsAt = start + proof.challengeWindow;
+        if (block.timestamp < endsAt) revert ChallengeWindowOpen(endsAt);
+
+        _markDeceased(tokenId);
+    }
+
+    /// @notice Owner sets (or, with no registrars, removes) death proof while ALIVE and with no open claim
+    function updateDeathProof(uint256 tokenId, address[] memory registrars, uint64 challengeWindow) external {
+        if (ownerOf(tokenId) != msg.sender) revert OnlyOwner();
+        if (_consentRules[tokenId].state != State.ALIVE) revert TokenNotAlive();
+        DeathProof storage proof = _deathProof[tokenId];
+        if (proof.claimOpenedAt != 0) revert ClaimIsOpen();
+        if (registrars.length > 0) _validateDeathProof(registrars, challengeWindow);
+
+        proof.registrars = registrars;
+        proof.challengeWindow = registrars.length > 0 ? challengeWindow : 0;
+
+        // Switching mode starts a fresh epoch, so no attestation carries across modes
+        HeartbeatConfig storage config = _heartbeatConfig[tokenId];
+        config.attestationEpoch++;
+        config.attestationCount = 0;
+
+        emit DeathProofConfigured(tokenId, registrars, proof.challengeWindow);
+    }
+
+    function getDeathProof(uint256 tokenId)
+        external
+        view
+        returns (
+            address[] memory registrars,
+            uint64 challengeWindow,
+            uint64 claimOpenedAt,
+            uint64 quorumAt,
+            uint64 proofAt,
+            bytes32 proofUid,
+            address[] memory claimAttesters
+        )
+    {
+        DeathProof storage proof = _deathProof[tokenId];
+        return (
+            proof.registrars,
+            proof.challengeWindow,
+            proof.claimOpenedAt,
+            proof.quorumAt,
+            proof.proofAt,
+            proof.proofUid,
+            proof.claimAttesters
+        );
+    }
+
+    /// @dev Valid = DNR death schema, names this contract and token, made by one of the token's
+    /// registrars, made after the claim opened, not revoked, not expired. Returns the registrar.
+    function _checkDeathProof(uint256 tokenId, bytes32 uid, DeathProof storage proof)
+        private
+        view
+        returns (address)
+    {
+        Attestation memory a = eas.getAttestation(uid);
+        if (a.uid != uid || a.uid == bytes32(0)) revert InvalidDeathProof();
+        if (a.schema != deathSchema) revert InvalidDeathProof();
+        if (a.revocationTime != 0) revert InvalidDeathProof();
+        if (a.expirationTime != 0 && a.expirationTime <= block.timestamp) revert InvalidDeathProof();
+        if (a.time < proof.claimOpenedAt) revert InvalidDeathProof();
+        if (a.data.length != 64) revert InvalidDeathProof();
+        (address token, uint256 id) = abi.decode(a.data, (address, uint256));
+        if (token != address(this) || id != tokenId) revert InvalidDeathProof();
+
+        for (uint256 i = 0; i < proof.registrars.length; i++) {
+            if (proof.registrars[i] == a.attester) return a.attester;
+        }
+        revert InvalidDeathProof();
+    }
+
+    function _cancelClaim(uint256 tokenId, uint256 epoch) private {
+        DeathProof storage proof = _deathProof[tokenId];
+        if (proof.claimOpenedAt == 0) return;
+        emit ClaimCancelled(tokenId, epoch, proof.claimAttesters);
+        delete proof.claimAttesters;
+        proof.claimOpenedAt = 0;
+        proof.quorumAt = 0;
+        proof.proofAt = 0;
+        proof.proofUid = bytes32(0);
+    }
+
+    function _validateDeathProof(address[] memory registrars, uint64 challengeWindow) private pure {
+        if (registrars.length == 0 || registrars.length > 3) revert InvalidRegistrars();
+        for (uint256 i = 0; i < registrars.length; i++) {
+            if (registrars[i] == address(0)) revert InvalidRegistrars();
+            for (uint256 j = i + 1; j < registrars.length; j++) {
+                if (registrars[i] == registrars[j]) revert InvalidRegistrars();
+            }
+        }
+        if (challengeWindow < MIN_CHALLENGE_WINDOW || challengeWindow > MAX_CHALLENGE_WINDOW) {
+            revert InvalidChallengeWindow();
+        }
+    }
+
+    function _markDeceased(uint256 tokenId) private {
+        _consentRules[tokenId].state = State.DECEASED;
+        emit StateChanged(tokenId, State.DECEASED);
+        emit Unlocked(tokenId);
+
+        // Transfer to estate custody to prevent deceased owner from moving token
+        // CEI: state changes complete, now external call
+        address originalOwner = ownerOf(tokenId);
+        _update(ESTATE_CUSTODY, tokenId, originalOwner);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -254,6 +544,12 @@ contract ConsentToken is ERC721, IERC5192 {
         rules.audience = audience;
         rules.purpose = purpose;
         rules.expiry = expiry;
+
+        // Public rules replace any private ones
+        if (_rulesCommitment[tokenId] != bytes32(0)) {
+            delete _rulesCommitment[tokenId];
+            emit PrivateRulesSet(tokenId, bytes32(0));
+        }
 
         emit RulesUpdated(tokenId);
     }
@@ -292,6 +588,9 @@ contract ConsentToken is ERC721, IERC5192 {
             _isHeir[tokenId][heirs[i]] = true;
         }
         
+        // The owner acted, so an open death claim is cancelled too
+        _cancelClaim(tokenId, config.attestationEpoch);
+
         // Reset attestations (new heir set = new epoch conceptually)
         config.attestationEpoch++;
         config.attestationCount = 0;

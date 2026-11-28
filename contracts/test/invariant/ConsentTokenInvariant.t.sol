@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {StdInvariant} from "forge-std/StdInvariant.sol";
 import {ConsentToken} from "../../src/ConsentToken.sol";
+import {IEAS} from "../../src/interfaces/IEAS.sol";
 import {ConsentTokenHandler} from "./ConsentTokenHandler.sol";
 
 /// @title ConsentTokenInvariant
@@ -13,7 +14,7 @@ contract ConsentTokenInvariant is StdInvariant, Test {
     ConsentTokenHandler public handler;
 
     function setUp() public {
-        token = new ConsentToken();
+        token = new ConsentToken(IEAS(address(0)), bytes32(0));
         handler = new ConsentTokenHandler(token);
 
         // Target only the handler

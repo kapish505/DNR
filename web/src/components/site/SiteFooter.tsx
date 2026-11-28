@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Mark } from "./Mark";
+import { JackOLantern } from "@/components/spooky/JackOLantern";
+import { BatRoost } from "@/components/spooky/BatRoost";
 
 const CONSENT = process.env.NEXT_PUBLIC_CONSENT_TOKEN_ADDRESS;
 const PASS = process.env.NEXT_PUBLIC_SUMMONING_PASS_ADDRESS;
@@ -7,18 +9,20 @@ const PASS = process.env.NEXT_PUBLIC_SUMMONING_PASS_ADDRESS;
 export function SiteFooter() {
   return (
     <footer data-site-footer className="relative border-t border-bone/[0.08]">
+      <BatRoost className="absolute right-[8%] top-0 hidden md:block" />
       <div className="container grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <div className="flex items-center gap-3">
             <Mark className="h-7 w-7" />
-            <span className="font-display text-lg font-semibold text-bone">Do Not Resurrect</span>
+            <span className="font-display text-xl text-bone">Do Not Resurrect</span>
           </div>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-ash-400">
             An afterlife consent layer for AI. Built for Kiroween 2026, Frankenstein category, with Kiro.
           </p>
-          <p className="mt-6 text-sm text-ash-400">
-            The dead keep a few secrets here. Try saying boo.
-          </p>
+          <div className="mt-6 flex items-center gap-3">
+            <JackOLantern className="h-10 w-12 shrink-0" />
+            <p className="text-sm text-ash-400">The dead keep a few secrets here. Try saying boo.</p>
+          </div>
         </div>
         <div>
           <p className="eyebrow">Walk the grounds</p>

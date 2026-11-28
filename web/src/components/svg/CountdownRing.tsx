@@ -41,23 +41,23 @@ export function CountdownRing({ progress, className = '' }: CountdownRingProps) 
         return (
           <line
             key={i}
-            x1={50 + Math.sin(a) * 47}
-            y1={50 - Math.cos(a) * 47}
-            x2={50 + Math.sin(a) * (long ? 43 : 45)}
-            y2={50 - Math.cos(a) * (long ? 43 : 45)}
-            stroke="#E7E1D6"
+            x1={(50 + Math.sin(a) * 47).toFixed(3)}
+            y1={(50 - Math.cos(a) * 47).toFixed(3)}
+            x2={(50 + Math.sin(a) * (long ? 43 : 45)).toFixed(3)}
+            y2={(50 - Math.cos(a) * (long ? 43 : 45)).toFixed(3)}
+            stroke="#EAE3D2"
             strokeOpacity={long ? 0.3 : 0.12}
             strokeWidth={long ? 1 : 0.6}
           />
         )
       })}
-      <circle cx="50" cy="50" r={r} fill="none" stroke="#E7E1D6" strokeOpacity="0.08" strokeWidth="3" />
+      <circle cx="50" cy="50" r={r} fill="none" stroke="#EAE3D2" strokeOpacity="0.08" strokeWidth="3" />
       <circle
         cx="50"
         cy="50"
         r={r}
         fill="none"
-        stroke={missed ? '#8C867C' : '#E8A33D'}
+        stroke={missed ? '#93A58F' : '#E8A33D'}
         strokeWidth="3"
         strokeLinecap="round"
         strokeDasharray={c}
@@ -70,7 +70,7 @@ export function CountdownRing({ progress, className = '' }: CountdownRingProps) 
         x="50"
         y="48"
         textAnchor="middle"
-        fill={missed ? '#8C867C' : '#E7E1D6'}
+        fill={missed ? '#93A58F' : '#EAE3D2'}
         fontFamily="var(--font-display), Georgia, serif"
         fontSize="18"
         fontWeight="600"
@@ -81,7 +81,7 @@ export function CountdownRing({ progress, className = '' }: CountdownRingProps) 
         x="50"
         y="62"
         textAnchor="middle"
-        fill="#8C867C"
+        fill="#93A58F"
         fontFamily="var(--font-engraved), Georgia, serif"
         fontSize="5.5"
         letterSpacing="1.5"

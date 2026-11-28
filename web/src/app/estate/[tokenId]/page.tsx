@@ -1,8 +1,9 @@
 "use client";
 
+import { JackOLantern } from "@/components/spooky/JackOLantern";
 import { useState, useEffect } from "react";
 import { usePrivy } from "@privy-io/react-auth";
-import { useParams } from "next/navigation";
+import { notFound, useParams } from "next/navigation";
 import { useAccount } from "wagmi";
 import Link from "next/link";
 import { SignInGate } from "@/components/SignInGate";
@@ -38,6 +39,13 @@ import { Skull } from "@/components/svg/Skull";
 import { Bolt } from "@/components/svg/Bolt";
 import { HoldButton } from "@/components/HoldButton";
 import { useEstateLedger } from "@/hooks/useEstateLedger";
+import { TxError } from "@/components/site/TxError";
+import { EstateHeirPanel, ProposalFee } from "@/components/flags/Estate";
+import { DeathClaim } from "@/components/flags/DeathClaim";
+import { RulesList, useOpenRules, usePrivateCommitment } from "@/components/flags/PrivateRules";
+import { proveRequest } from "@/lib/privateRulesProver";
+import { requestFits, type RuleScope } from "@/lib/privateRules";
+import { friendlyError } from "@/lib/errors";
 
 const PURPOSE_LABEL = ["Private", "Commercial"];
 
@@ -60,6 +68,8 @@ export default function EstateManagementPage() {
   const { authenticated } = usePrivy();
   const { address } = useAccount();
   const params = useParams();
+  // A mistyped id gets the headstone 404, not a crash
+  if (!/^\d+$/.test(String(params.tokenId))) notFound();
   const tokenId = BigInt(params.tokenId as string);
 
   // Contract reads
@@ -70,11 +80,11 @@ export default function EstateManagementPage() {
   const { data: hasAttested } = useHasAttestedDeath(tokenId, address as Address);
 
   // Contract writes
-  const { sendHeartbeat, isPending: isSendingHeartbeat } = useSendHeartbeat();
-  const { attestDeath, isPending: isAttesting } = useAttestDeath();
-  const { proposePass, isPending: isProposing, isSuccess: proposalSuccess } = useProposePass();
-  const { revokePass, isPending: isRevoking, isSuccess: revokeSuccess } = useRevokePass();
-  const { approvePass, isPending: isApproving, isSuccess: approveSuccess } = useApprovePass();
+  const { sendHeartbeat, isPending: isSendingHeartbeat, error: heartbeatError } = useSendHeartbeat();
+  const { attestDeath, isPending: isAttesting, error: attestError } = useAttestDeath();
+  const { proposePass, isPending: isProposing, isSuccess: proposalSuccess, error: proposeTxError } = useProposePass();
+  const { revokePass, isPending: isRevoking, isSuccess: revokeSuccess, error: revokeError } = useRevokePass();
+  const { approvePass, isPending: isApproving, isSuccess: approveSuccess, error: approveError } = useApprovePass();
 
   // Local state
   const [proposeError, setProposeError] = useState("");
@@ -86,10 +96,15 @@ export default function EstateManagementPage() {
   const [heartbeatProgress, setHeartbeatProgress] = useState(0);
 
   // Parse consent rules
-  const scopes = consentRules?.scopes || [];
-  const audience = consentRules?.audience || 0;
-  const purpose = consentRules?.purpose || 0;
   const expiry = consentRules?.expiry || BigInt(0);
+  // Spec 11: private rules are opened by the heir (Kavach checks canReadRules), never read from the chain
+  const privateCommitment = usePrivateCommitment(tokenId);
+  const privateRules = useOpenRules(tokenId, privateCommitment, expiry, false);
+  const opened = privateRules.opened;
+  const scopes: readonly string[] = privateCommitment ? opened?.rules.scopes ?? [] : consentRules?.scopes || [];
+  const audience = privateCommitment ? opened?.rules.audience ?? 0 : consentRules?.audience || 0;
+  const purpose = privateCommitment ? opened?.rules.purpose ?? 0 : consentRules?.purpose || 0;
+  const [proving, setProving] = useState(false);
   const state = consentRules?.state || 0;
 
   // Parse heartbeat config
@@ -176,7 +191,7 @@ export default function EstateManagementPage() {
     attestDeath(tokenId);
   };
 
-  const handleProposePass = (e: React.FormEvent) => {
+  const handleProposePass = async (e: React.FormEvent) => {
     e.preventDefault();
     const selectedScopes = Object.entries(proposalForm.scopes)
       .filter(([_, selected]) => selected)
@@ -194,13 +209,30 @@ export default function EstateManagementPage() {
 
     const expiryTimestamp = BigInt(Math.floor(Date.now() / 1000) + proposalForm.expiryDays * 24 * 60 * 60);
 
+    let proof: `0x${string}` | undefined;
+    if (privateCommitment) {
+      if (!opened) return setProposeError("Open the rules first.");
+      const request = { scopes: selectedScopes as RuleScope[], audience: audience as 0 | 1, purpose: purpose as 0 | 1 };
+      const unfit = requestFits(opened.rules, request);
+      if (unfit) return setProposeError(unfit);
+      setProving(true);
+      try {
+        proof = await proveRequest(opened.rules, opened.salt, privateCommitment, request);
+      } catch (err) {
+        return setProposeError(friendlyError(err, "The proof could not be made. Try again."));
+      } finally {
+        setProving(false);
+      }
+    }
+
     proposePass({
       consentTokenId: tokenId,
       grantee: proposalForm.grantee.trim() as Address,
       expiry: expiryTimestamp,
       scopes: selectedScopes,
-      audience: consentRules?.audience ?? 0,
-      purpose: consentRules?.purpose ?? 0,
+      audience,
+      purpose,
+      proof,
     });
   };
 
@@ -239,7 +271,8 @@ export default function EstateManagementPage() {
 
   return (
     <main className="container pb-28 pt-14">
-      <header className="grid items-end gap-10 lg:grid-cols-[1fr_auto]">
+      <TxError error={revokeError || approveError || proposeTxError || attestError || heartbeatError} />
+      <header className="grid grid-cols-1 items-end gap-10 lg:grid-cols-[1fr_auto]">
         <div>
           <p className="eyebrow">Estate of consent token #{tokenId.toString()}</p>
           <h1 className="mt-5 text-display-xl text-bone">
@@ -254,16 +287,19 @@ export default function EstateManagementPage() {
           </p>
         </div>
         {deceased && (
+          <div className="relative hidden lg:block">
+          <JackOLantern className="absolute -left-10 bottom-0 z-20 h-14 w-16" />
           <Headstone
-            epitaph={dnr ? ["DO NOT", "RESURRECT"] : [`Token #${tokenId.toString()}`, ...scopes.map((x: string) => `${x}: yes`), PURPOSE_LABEL[purpose] + " only"]}
-            className="hidden h-60 w-44 lg:block"
+            epitaph={dnr ? ["DO NOT", "RESURRECT"] : privateCommitment && !opened ? [`Token #${tokenId.toString()}`, "", "Rules sealed"] : [`Token #${tokenId.toString()}`, ...scopes.map((x: string) => `${x}: yes`), PURPOSE_LABEL[purpose] + " only"]}
+            className="h-60 w-44"
           />
+          </div>
         )}
       </header>
 
       {/* Alive: owner heartbeat, heirs pointed to the vigil */}
       {!deceased && (
-        <section className="mt-14 grid gap-6 lg:grid-cols-2">
+        <section className="mt-14 grid grid-cols-1 gap-6 lg:grid-cols-2">
           {isOwner && (
             <div className="card">
               <p className="eyebrow">Your heartbeat</p>
@@ -297,8 +333,37 @@ export default function EstateManagementPage() {
         </section>
       )}
 
-      {deceased && !dnr && isHeir && (
-        <section className="mt-16 grid gap-6 lg:grid-cols-[1fr_1.1fr]">
+      {/* Spec 8: a pending death claim, while the owner is still recorded as alive */}
+      <DeathClaim tokenId={tokenId} alive={!deceased} isOwner={isOwner} onFinalized={() => refetchRules()} />
+
+      {/* Spec 9: the estate's balance and each heir's share */}
+      {deceased && <EstateHeirPanel tokenId={tokenId} isHeir={isHeir} />}
+
+      {deceased && isHeir && privateCommitment && !opened && (
+        <section className="card mt-16">
+          <p className="eyebrow">Private rules</p>
+          <h2 className="mt-2 font-display text-3xl text-bone">Their rules were kept private</h2>
+          <p className="mt-3 max-w-2xl text-sm text-ash-400">
+            Only a fingerprint of them is on chain. As an heir you can open them; a pass you propose is checked against them with a
+            zero-knowledge proof made on this device, so the rules themselves never leave it.
+          </p>
+          <button type="button" className="btn-primary mt-6" disabled={privateRules.busy} onClick={privateRules.open}>
+            {privateRules.busy ? "Opening…" : "Open the rules"}
+          </button>
+          {privateRules.error && <p role="alert" className="mt-3 text-sm text-bone">{privateRules.error}</p>}
+        </section>
+      )}
+
+      {deceased && isHeir && privateCommitment && opened && (
+        <section className="card mt-16">
+          <p className="eyebrow">Their private rules</p>
+          <RulesList rules={opened.rules} />
+          {dnr && <p className="mt-4 text-sm text-bone">They said Do Not Resurrect. No pass can be proven.</p>}
+        </section>
+      )}
+
+      {deceased && !dnr && isHeir && (!privateCommitment || opened) && (
+        <section className="mt-16 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1.1fr]">
           {/* Grant a pass */}
           <form onSubmit={handleProposePass} className="card space-y-6">
             <div>
@@ -356,9 +421,12 @@ export default function EstateManagementPage() {
               </div>
             </div>
             {proposeError && <p role="alert" className="text-sm text-bone">{proposeError}</p>}
-            <button type="submit" disabled={isProposing} className="btn-primary w-full">
-              {isProposing ? "Proposing…" : "Propose the pass"}
+            <button type="submit" disabled={isProposing || proving} className="btn-primary w-full">
+              {proving ? "Proving it fits their rules…" : isProposing ? "Proposing…" : "Propose the pass"}
             </button>
+            {privateCommitment && (
+              <p className="text-xs text-ash-400">A zero-knowledge proof is made on this device first. It takes a few seconds.</p>
+            )}
           </form>
 
           {/* Awaiting approval */}
@@ -385,6 +453,7 @@ export default function EstateManagementPage() {
                       <p className="mt-2 text-sm capitalize text-ash-400">
                         {p.scopes.join(", ")} · until {new Date(Number(p.expiry) * 1000).toLocaleDateString()}
                       </p>
+                      <ProposalFee tokenId={tokenId} proposalId={p.proposalId} purpose={p.purpose} />
                       {mine ? (
                         <p className="mt-3 text-sm text-amber">You approved. Waiting for {threshold - p.approvers.length} more.</p>
                       ) : (

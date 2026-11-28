@@ -5,8 +5,8 @@
       "args": ["mcp-server/dist/index.js"],
       "env": {
         "RPC_URL": "https://ethereum-sepolia-rpc.publicnode.com",
-        "CONSENT_TOKEN_ADDRESS": "0xD16844671A58F1c9324E30C2B2d3a9C4000f1E57",
-        "SUMMONING_PASS_ADDRESS": "0xEcCcECbAa16938e2576B0593fb74abBeeB58082C"
+        "CONSENT_TOKEN_ADDRESS": "0x1e69794e742D031a1536c7d037bd303aA28DD510",
+        "SUMMONING_PASS_ADDRESS": "0xfC5E26304B5Bb76BfAF896818e5C85eC343C73ae"
       },
       "disabled": false,
       "autoApprove": ["verify_pass", "check_consent", "export_rules_odrl"]

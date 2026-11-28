@@ -10,7 +10,8 @@ remappings = [
 ]
 
 # Solidity version
-solc_version = "0.8.24"
+# 0.8.28: the bb-generated Noir verifier (spec 11) needs >= 0.8.27; still within the locked ^0.8.24
+solc_version = "0.8.28"
 
 # Optimizer settings
 optimizer = true
@@ -27,7 +28,7 @@ bracket_spacing = false
 # Test settings
 fuzz = { runs = 256 }
 invariant = { runs = 256, depth = 15 }
-fs_permissions = [{ access = "read-write", path = "./deployments" }]
+fs_permissions = [{ access = "read-write", path = "./deployments" }, { access = "read", path = "./contracts/test/fixtures" }]
 
 # Gas reports
 gas_reports = ["*"]

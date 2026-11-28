@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import "forge-std/Test.sol";
 import "../../src/SummoningPass.sol";
 import "../../src/ConsentToken.sol";
+import {IEAS} from "../../src/interfaces/IEAS.sol";
 import "./SummoningPassHandler.sol";
 
 /**
@@ -27,8 +28,8 @@ contract SummoningPassInvariant is Test {
     
     function setUp() public {
         // Deploy contracts
-        consent = new ConsentToken();
-        pass = new SummoningPass(address(consent));
+        consent = new ConsentToken(IEAS(address(0)), bytes32(0));
+        pass = new SummoningPass(address(consent), address(0), address(0), address(0));
         
         // Setup owner and heirs
         owner = address(0x1);

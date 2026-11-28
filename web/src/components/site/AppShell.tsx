@@ -7,7 +7,7 @@ export function AppShell({ children, footer = true }: { children: ReactNode; foo
   return (
     <>
       <SiteHeader />
-      <div className="shell-pad pt-16">{children}</div>
+      <div className="shell-pad page-in pt-16">{children}</div>
       {footer && <SiteFooter />}
     </>
   );

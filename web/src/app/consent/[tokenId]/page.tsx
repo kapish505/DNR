@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useParams } from "next/navigation";
+import { notFound, useParams } from "next/navigation";
 import { useAccount } from "wagmi";
 import Link from "next/link";
 import {
@@ -15,11 +15,20 @@ import { useWatchHeartbeat, useWatchStateChange } from "@/hooks/useContractEvent
 import { ECGLine } from "@/components/svg/ECGLine";
 import { CountdownRing } from "@/components/svg/CountdownRing";
 import { Headstone } from "@/components/svg/Headstone";
+import { JackOLantern } from "@/components/spooky/JackOLantern";
 import { Candle } from "@/components/svg/Candle";
 import { Skull } from "@/components/svg/Skull";
 import { Bolt } from "@/components/svg/Bolt";
 import { Check } from "@/components/svg/Check";
 import { VaultUpload } from "@/components/VaultUpload";
+import { TxError } from "@/components/site/TxError";
+import { DeathClaim } from "@/components/flags/DeathClaim";
+import { RslExport } from "@/components/flags/RslTools";
+import { EstateOwnerPanel } from "@/components/flags/Estate";
+import { PqConsentPanel } from "@/components/flags/PqConsent";
+import { PrivateRulesCard, usePrivateCommitment } from "@/components/flags/PrivateRules";
+import { VoiceSample } from "@/components/flags/VoiceSample";
+import { ALL_SCOPES } from "@/lib/privateRules";
 
 // ConsentToken.ESTATE_CUSTODY: holds the token once the owner is DECEASED
 const ESTATE_CUSTODY = "0xdead0000000000000000000000000000decea5ed";
@@ -46,6 +55,8 @@ enum Purpose {
 export default function ConsentTokenPage() {
   const { address } = useAccount();
   const params = useParams();
+  // A mistyped id gets the headstone 404, not a crash
+  if (!/^\d+$/.test(String(params.tokenId))) notFound();
   const tokenId = BigInt(params.tokenId as string);
 
   // Contract reads
@@ -55,12 +66,14 @@ export default function ConsentTokenPage() {
   const { data: tokenOwner } = useTokenOwner(tokenId);
 
   // Contract writes
-  const { sendHeartbeat, isPending: isSendingHeartbeat } = useSendHeartbeat();
+  const { sendHeartbeat, isPending: isSendingHeartbeat, error: heartbeatError } = useSendHeartbeat();
 
   // Local state
   const [heartbeatProgress, setHeartbeatProgress] = useState(0);
 
   // Parse consent rules
+  // Spec 11: with private rules the chain stores no scopes, audience or purpose
+  const privateCommitment = usePrivateCommitment(tokenId);
   const scopes = consentRules?.scopes || [];
   const audience = consentRules?.audience || 0;
   const purpose = consentRules?.purpose || 0;
@@ -129,8 +142,9 @@ export default function ConsentTokenPage() {
 
   return (
     <main className="container pb-28 pt-14">
+      <TxError error={heartbeatError} fallback="Your check-in did not reach the chain. Try again." />
       {/* State */}
-      <section className="grid items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
+      <section className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <p className="eyebrow">Consent token #{tokenId.toString()}</p>
@@ -160,12 +174,16 @@ export default function ConsentTokenPage() {
           )}
         </div>
 
-        <div className="flex justify-center">
+        <div className="relative flex justify-center">
+          {deceased && <JackOLantern className="absolute bottom-2 left-[8%] z-20 h-16 w-20" />}
+          {deceased && <JackOLantern mood="gape" className="absolute bottom-4 right-[10%] z-20 h-11 w-14" />}
           {deceased ? (
             <Headstone
               epitaph={
                 dnr
                   ? ["DO NOT", "RESURRECT", "", `Token #${tokenId.toString()}`]
+                  : privateCommitment
+                  ? [`Token #${tokenId.toString()}`, "", "Rules sealed", "Known only to", "the heirs", `Until ${new Date(Number(expiry) * 1000).getFullYear()}`]
                   : [
                       `Token #${tokenId.toString()}`,
                       ...scopes.map((x: string) => `${x}: yes`),
@@ -195,17 +213,46 @@ export default function ConsentTokenPage() {
         </div>
       </section>
 
+      {/* Spec 8: the claim on a death-proof token */}
+      <DeathClaim
+        tokenId={tokenId}
+        alive={state === State.ALIVE}
+        isOwner={isOwner}
+        onFinalized={() => {
+          refetchRules();
+          refetchHeartbeat();
+        }}
+      />
+
+      {/* Spec 9: the owner sets up the estate while alive */}
+      {state === State.ALIVE && isOwner && <EstateOwnerPanel tokenId={tokenId} heirs={heirs} />}
+
+      {/* Spec 15: the owner signs the record with a post-quantum key */}
+      {state === State.ALIVE && isOwner && <PqConsentPanel tokenId={tokenId} />}
+
       {/* Owner, while alive: seal memories */}
       {state === State.ALIVE && isOwner && (
         <div className="mt-16">
-          <VaultUpload tokenId={tokenId} scopes={scopes} />
+          <VaultUpload tokenId={tokenId} scopes={privateCommitment ? ALL_SCOPES : scopes} />
+          {(privateCommitment || scopes.includes("voice")) && <VoiceSample tokenId={tokenId} />}
         </div>
       )}
 
       {/* Rules and heirs */}
-      <section className="mt-20 grid gap-6 lg:grid-cols-2">
+      <section className="mt-20 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="card">
           <p className="eyebrow">The rules</p>
+          {privateCommitment ? (
+            <PrivateRulesCard
+              tokenId={tokenId}
+              commitment={privateCommitment}
+              expiry={expiry}
+              isOwner={isOwner}
+              isHeir={heirs.some((h) => h.toLowerCase() === address?.toLowerCase())}
+              alive={state === State.ALIVE}
+            />
+          ) : (
+            <>
           <dl className="mt-6 divide-y divide-border/70">
             {[
               ["May be recreated", scopes.length ? scopes.join(", ") : "nothing"],
@@ -219,6 +266,17 @@ export default function ConsentTokenPage() {
               </div>
             ))}
           </dl>
+          <RslExport
+            tokenId={tokenId}
+            scopes={scopes}
+            audience={audience}
+            purpose={purpose}
+            expiry={expiry}
+            heirThreshold={heirThreshold}
+            heirCount={heirs.length}
+          />
+            </>
+          )}
         </div>
 
         <div className="card">

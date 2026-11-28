@@ -2,9 +2,17 @@
 @tailwind components;
 @tailwind utilities;
 
+/* --ignite animates the strike of the match (0 to 1); --burn is set every scroll frame by the hero */
+@property --ignite {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
 /*
- * Do Not Resurrect: a mortuary registry by candlelight.
- * Stone, bone, and one accent (candle amber). Spooky details must signal state.
+ * Do Not Resurrect: a parish register kept by candlelight in a churchyard.
+ * Yew-black ground, moss and lichen on stone, bone text, and one real light source:
+ * the candle. Light appears only where a candle is, and spooky details signal state.
  */
 
 @layer base {
@@ -12,24 +20,24 @@
     --radius: 0.625rem;
 
     /* shadcn tokens in HSL, mapped to the palette */
-    --background: 240 8% 5%; /* stone #0B0B0D */
-    --foreground: 39 27% 87%; /* bone #E7E1D6 */
-    --card: 30 6% 7.5%;
-    --card-foreground: 39 27% 87%;
-    --popover: 30 6% 8%;
-    --popover-foreground: 39 27% 87%;
-    --primary: 36 79% 57%; /* amber #E8A33D */
-    --primary-foreground: 240 8% 5%;
-    --secondary: 30 6% 12%;
-    --secondary-foreground: 39 27% 87%;
-    --muted: 30 6% 11%;
-    --muted-foreground: 37 12% 62%;
-    --accent: 30 8% 14%;
-    --accent-foreground: 39 27% 92%;
-    --destructive: 37 10% 55%; /* ash, not red: one accent only */
-    --destructive-foreground: 240 8% 5%;
-    --border: 30 7% 16%;
-    --input: 30 7% 18%;
+    --background: 144 20% 5%; /* yew #0A0F0C */
+    --foreground: 43 35% 87%; /* bone #EAE3D2 */
+    --card: 142 18% 8.6%; /* moss #121A15 */
+    --card-foreground: 43 35% 87%;
+    --popover: 142 18% 8.6%;
+    --popover-foreground: 43 35% 87%;
+    --primary: 36 79% 57%; /* candle #E8A33D */
+    --primary-foreground: 144 20% 5%;
+    --secondary: 144 16% 12%; /* moss raised #1A241E */
+    --secondary-foreground: 43 35% 87%;
+    --muted: 144 16% 12%;
+    --muted-foreground: 112 10% 60%; /* lichen #93A58F */
+    --accent: 144 16% 14%;
+    --accent-foreground: 43 35% 92%;
+    --destructive: 112 10% 60%; /* lichen, not red: one accent only */
+    --destructive-foreground: 144 20% 5%;
+    --border: 144 14% 17%;
+    --input: 144 14% 19%;
     --ring: 36 79% 57%;
 
     --amber-rgb: 232 163 61;
@@ -46,19 +54,21 @@
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-feature-settings: 'ss01', 'cv11';
+    font-feature-settings: 'kern', 'liga';
   }
 
   h1,
   h2,
   h3 {
-    @apply font-display font-medium;
+    @apply font-display font-normal;
+    /* Fell has historical ligatures and long-s alternates; keep the plain forms legible */
+    font-feature-settings: 'liga', 'kern';
   }
 
 
   ::selection {
     background: rgb(var(--amber-rgb) / 0.35);
-    color: #f3efe8;
+    color: #f4efe2;
   }
 
   :focus-visible {
@@ -69,20 +79,20 @@
     width: 10px;
   }
   ::-webkit-scrollbar-track {
-    background: #0b0b0d;
+    background: #0a0f0c;
   }
   ::-webkit-scrollbar-thumb {
-    background: #2a2723;
+    background: #25322a;
     border-radius: 999px;
-    border: 2px solid #0b0b0d;
+    border: 2px solid #0a0f0c;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #4a4640;
+    background: #3c4a41;
   }
 }
 
 @layer components {
-  /* Buttons: solid surfaces and a hairline, no glow. One easing curve for every state change. */
+  /* Buttons: wax and moss. The primary button catches candlelight on hover. */
   .btn {
     @apply inline-flex h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-medium active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45;
     transition-property: color, background-color, border-color, transform;
@@ -91,18 +101,27 @@
   }
   .btn-primary {
     @apply btn bg-bone text-stone hover:bg-ash-50;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.4),
+      0 0 0 0 rgb(var(--amber-rgb) / 0);
+    transition-property: color, background-color, border-color, transform, box-shadow;
+  }
+  .btn-primary:hover {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.4),
+      0 8px 32px -10px rgb(var(--amber-rgb) / 0.55);
   }
   .btn-secondary {
-    @apply btn border border-bone/10 bg-ash-800 text-bone hover:border-bone/20 hover:bg-[#262421];
+    @apply btn border border-bone/10 bg-ash-800 text-bone hover:border-bone/25 hover:bg-[#223029];
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
   }
   .btn-danger {
     @apply btn border border-bone/15 bg-ash-800 text-bone hover:border-bone/30;
   }
 
+  /* No overlay box: a section of the page sits straight in the churchyard, set off by an engraved rule */
   .card {
-    @apply relative rounded-2xl border border-bone/[0.08] bg-ash-900 p-6;
+    @apply relative border-t border-bone/15 pt-6;
   }
 
   .input {
@@ -170,6 +189,862 @@
   }
 }
 
+/* ---------- Hero: one candle lights the room ---------- */
+.hero-type {
+  font-family: var(--font-display), Georgia, serif;
+  font-size: clamp(3rem, 7.4vw, 7.25rem);
+  line-height: 0.98;
+  letter-spacing: -0.015em;
+}
+.hero-light {
+  --ignite: 0;
+  /* the light's reach: grows with the strike, narrows as the candle burns down */
+  --lr: calc(var(--ignite) * (700px - var(--burn, 0) * 300px));
+  transition: --ignite 1600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hero-light[data-lit='true'] {
+  --ignite: 1;
+}
+.hero-glow {
+  opacity: 0.72;
+  background:
+    radial-gradient(circle at var(--lx, 70%) var(--ly, 35%), rgb(var(--amber-rgb) / 0.2) 0, rgb(var(--amber-rgb) / 0.07) calc(var(--lr) * 0.35), transparent var(--lr));
+}
+.hero-lit {
+  color: transparent;
+  background-image: radial-gradient(circle at var(--mx, 60%) var(--my, 30%), #ffe0a8 0, #f3c886 calc(var(--lr) * 0.16), #eae3d2 calc(var(--lr) * 0.55));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-mask-image: radial-gradient(circle at var(--mx, 60%) var(--my, 30%), #000 0, #000 calc(var(--lr) * 0.55), transparent calc(var(--lr) * 1.05));
+  mask-image: radial-gradient(circle at var(--mx, 60%) var(--my, 30%), #000 0, #000 calc(var(--lr) * 0.55), transparent calc(var(--lr) * 1.05));
+}
+/* Each headline line rises out of the dark, staggered */
+.hero-line {
+  animation: hero-line 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes hero-line {
+  from { opacity: 0; transform: translateY(0.35em); clip-path: inset(0 0 100% 0); }
+  to { opacity: 1; transform: none; clip-path: inset(0 0 -20% 0); }
+}
+.hero-step {
+  animation: hero-step 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes hero-step {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+/* The thread down to the story: a drop of light runs along it */
+.hero-thread {
+  background: linear-gradient(to bottom, transparent, rgb(var(--amber-rgb) / 0.8), transparent) 0 -40px / 100% 40px no-repeat,
+    rgb(234 227 210 / 0.15);
+  animation: thread 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes thread {
+  to { background-position: 0 40px, 0 0; }
+}
+
+/* ---------- Shared chrome ---------- */
+/* App pages arrive out of the dark */
+.page-in {
+  animation: page-in 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+/* Navigation: a thread of candlelight draws under the link you point at */
+.nav-link {
+  position: relative;
+}
+.nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(var(--amber-rgb) / 0.9), transparent);
+  transform: scaleX(0);
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nav-link:hover::after,
+.nav-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* ---------- Bat cursor (fine pointers only) ---------- */
+/* Hotspot at the bat's head. Text fields keep the text cursor so typing still feels normal. */
+@media (pointer: fine) {
+  html {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 10.2c.7-1.4 1.6-2.4 1.6-2.4l.5 2.2c2.5-.5 5 .5 6.6 2.6 1.7-1.3 3.8-1.7 5.9-1.3-1.5 1.1-2.3 2.8-2.5 4.6-1.7-.8-3.6-.8-5.2 0-.4-1.5-1.9-2.3-3.4-2.1-1.1.2-1.8 1.1-2.1 2.2h-2.8c-.3-1.1-1-2-2.1-2.2-1.5-.2-3 .6-3.4 2.1-1.6-.8-3.5-.8-5.2 0-.2-1.8-1-3.5-2.5-4.6 2.1-.4 4.2 0 5.9 1.3 1.6-2.1 4.1-3.1 6.6-2.6l.5-2.2s.9 1 1.6 2.4z' fill='%23141c17' stroke='%23EAE3D2' stroke-width='1.1' stroke-linejoin='round'/%3E%3Ccircle cx='14.7' cy='12.4' r='0.85' fill='%23E8A33D'/%3E%3Ccircle cx='17.3' cy='12.4' r='0.85' fill='%23E8A33D'/%3E%3C/svg%3E") 16 11, auto;
+  }
+  a,
+  button,
+  [role='button'],
+  [role='radio'],
+  [role='checkbox'],
+  label,
+  select,
+  summary {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 10.4c.7-1.4 1.6-2.4 1.6-2.4l.5 2.3c2.2.2 3.6-1.6 4.4-4.3 1.9 1.4 4.6 1.5 7 .7-1 2.1-1.2 4.5-.6 6.6-1.9-.4-3.8.1-5.1 1.3-.6-1.4-2.1-2-3.5-1.7-1 .3-1.6 1.1-1.9 2.1h-2.8c-.3-1-.9-1.8-1.9-2.1-1.4-.3-2.9.3-3.5 1.7-1.3-1.2-3.2-1.7-5.1-1.3.6-2.1.4-4.5-.6-6.6 2.4.8 5.1.7 7-.7.8 2.7 2.2 4.5 4.4 4.3l.5-2.3s.9 1 1.6 2.4z' fill='%231d2620' stroke='%23E8A33D' stroke-width='1.1' stroke-linejoin='round'/%3E%3Ccircle cx='14.7' cy='12.4' r='0.85' fill='%23FFD08A'/%3E%3Ccircle cx='17.3' cy='12.4' r='0.85' fill='%23FFD08A'/%3E%3C/svg%3E") 16 11, pointer;
+  }
+  input,
+  textarea,
+  [contenteditable='true'] {
+    cursor: text;
+  }
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+}
+
+/* ---------- Headstone ---------- */
+/* The stone turns a little toward the pointer (--rx/--ry set by Headstone.tsx) */
+.headstone {
+  overflow: visible;
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.headstone-letter {
+  transition: fill 600ms ease, fill-opacity 600ms ease;
+}
+.headstone-epitaph {
+  transition: filter 600ms ease;
+}
+.headstone:hover .headstone-letter {
+  fill: #f3dcae;
+  fill-opacity: 0.95;
+}
+.headstone:hover .headstone-epitaph {
+  filter: drop-shadow(0 0 3px rgb(var(--amber-rgb) / 0.55));
+}
+.headstone-mist {
+  animation: headstone-mist 9s ease-in-out infinite alternate;
+}
+@keyframes headstone-mist {
+  from { transform: translateX(-14px); opacity: 0.75; }
+  to { transform: translateX(16px); opacity: 1; }
+}
+
+/* ---------- Stitched: five parts sewn into one body ---------- */
+.stitch-patch {
+  border: 1.5px dashed rgb(234 227 210 / 0.14);
+  transform: rotate(var(--tilt, 0deg));
+  opacity: 0.55;
+  transition:
+    opacity 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.stitch-patch.is-sewn {
+  opacity: 1;
+  border-color: rgb(var(--amber-rgb) / 0.45);
+  transform: rotate(calc(var(--tilt, 0deg) * 0.35));
+}
+/* the jolt: each patch twitches once as the current goes through */
+.stitch-patch.is-alive {
+  animation: patch-jolt 650ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@keyframes patch-jolt {
+  0% { filter: none; }
+  12% { transform: rotate(calc(var(--tilt, 0deg) * 0.35)) translate(-2px, 1px); filter: brightness(1.9) saturate(0.3); }
+  24% { transform: rotate(calc(var(--tilt, 0deg) * 0.35)) translate(2px, -1px); filter: brightness(1); }
+  36% { transform: rotate(calc(var(--tilt, 0deg) * 0.35)) translate(-1px, 0); filter: brightness(1.5) saturate(0.5); }
+  100% { transform: rotate(calc(var(--tilt, 0deg) * 0.35)); filter: none; }
+}
+/* lightning: two quick flashes of cold light over the whole section */
+.stitch-flash {
+  opacity: 0;
+  background: radial-gradient(70% 60% at 50% 40%, rgb(214 228 255 / 0.22), transparent 70%);
+}
+.stitch-flash.is-alive {
+  animation: lightning 900ms linear both;
+}
+@keyframes lightning {
+  0% { opacity: 0; }
+  6% { opacity: 1; }
+  12% { opacity: 0.1; }
+  20% { opacity: 0.85; }
+  45% { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+/* ---------- The churchyard behind every page (Atmosphere.tsx) ---------- */
+.atmos-moon {
+  background: radial-gradient(circle at 38% 36%, #f4f1e4, #cfd3c2 55%, #8f9886 100%);
+  box-shadow: 0 0 60px 12px rgb(210 225 205 / 0.12), 0 0 160px 40px rgb(210 225 205 / 0.05);
+  opacity: 0.55;
+}
+.atmos-cloud {
+  border-radius: 999px;
+  background: radial-gradient(closest-side, rgb(18 26 21 / 0.95), rgb(18 26 21 / 0));
+  animation: cloud-pass 70s linear infinite;
+}
+.atmos-cloud-2 {
+  animation-duration: 110s;
+  animation-delay: -40s;
+}
+@keyframes cloud-pass {
+  from { transform: translateX(30vw); }
+  to { transform: translateX(-90vw); }
+}
+.atmos-lightning {
+  background: radial-gradient(80% 60% at 70% 0%, rgb(205 222 255 / 0.12), transparent 70%);
+  opacity: 0;
+  animation: far-lightning 37s linear infinite;
+  animation-delay: 12s;
+}
+@keyframes far-lightning {
+  0%, 93%, 100% { opacity: 0; }
+  94% { opacity: 1; }
+  94.6% { opacity: 0.2; }
+  95.4% { opacity: 0.8; }
+  97% { opacity: 0; }
+}
+.atmos-flock {
+  opacity: 0;
+  animation: flock-cross 46s linear infinite;
+  animation-delay: 6s;
+}
+@keyframes flock-cross {
+  0% { opacity: 0; transform: translate(-12vw, 6vh) scale(0.8); }
+  2% { opacity: 0.85; }
+  18% { opacity: 0.85; transform: translate(112vw, -4vh) scale(1); }
+  19%, 100% { opacity: 0; transform: translate(112vw, -4vh) scale(1); }
+}
+.sky-bat-wings {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bat-flap 0.24s ease-in-out infinite;
+}
+@keyframes bat-flap {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.4); }
+}
+.atmos-ground {
+  opacity: 0.95;
+  transform: translateY(calc((1 - var(--depth, 0)) * 3vh));
+}
+.atmos-fog {
+  background:
+    radial-gradient(30% 50% at 20% 60%, rgb(190 205 190 / 0.07), transparent 70%),
+    radial-gradient(35% 55% at 60% 50%, rgb(190 205 190 / 0.06), transparent 70%),
+    radial-gradient(25% 45% at 90% 65%, rgb(190 205 190 / 0.07), transparent 70%);
+  animation: fog-roll 80s ease-in-out infinite alternate;
+}
+.atmos-fog-2 {
+  opacity: 0.7;
+  animation-duration: 120s;
+  animation-direction: alternate-reverse;
+}
+@keyframes fog-roll {
+  from { transform: translateX(-8%); }
+  to { transform: translateX(8%); }
+}
+
+/* ---------- The story: a parish register leafed through by candlelight (StoryBook.tsx) ---------- */
+.book-stage {
+  perspective: 2600px;
+  perspective-origin: 50% 20%;
+}
+.book {
+  position: relative;
+  width: min(1180px, 88vw);
+  height: min(66vh, 600px);
+  transform: rotateX(9deg);
+  transform-style: preserve-3d;
+}
+/* black album paper, warmed by the candle from the upper left */
+.book-paper {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  padding: clamp(28px, 3.4vw, 52px);
+  color: #eae3d2;
+  background:
+    radial-gradient(120% 90% at 8% 0%, rgb(var(--amber-rgb) / 0.11), transparent 55%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.92 0 0 0 0 0.88 0 0 0 0 0.78 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #1b1a13, #15140e 60%, #121109);
+}
+.book-paper-left {
+  border-radius: 14px 3px 3px 14px;
+  box-shadow:
+    inset -38px 0 40px -30px rgb(0 0 0 / 0.85),
+    -2px 2px 0 #0e0d09,
+    -4px 4px 0 #15130d,
+    -6px 6px 0 #0c0b07,
+    -8px 9px 0 #13110b,
+    -10px 30px 60px rgb(0 0 0 / 0.65);
+}
+.book-paper-right {
+  border-radius: 3px 14px 14px 3px;
+  box-shadow:
+    inset 38px 0 40px -30px rgb(0 0 0 / 0.85),
+    2px 2px 0 #0e0d09,
+    4px 4px 0 #15130d,
+    6px 6px 0 #0c0b07,
+    8px 9px 0 #13110b,
+    10px 30px 60px rgb(0 0 0 / 0.65);
+}
+.book-paper-single {
+  height: auto;
+  border-radius: 14px;
+  box-shadow: 0 2px 0 #0e0d09, 0 4px 0 #15130d, 0 6px 0 #0c0b07, 0 24px 50px rgb(0 0 0 / 0.6);
+}
+.book-spine {
+  pointer-events: none;
+  position: absolute;
+  left: calc(50% - 14px);
+  top: 0;
+  bottom: 0;
+  width: 28px;
+  background: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.55) 45%, rgb(0 0 0 / 0.55) 55%, transparent);
+  transform: translateZ(1px);
+}
+/* the turning leaf: hinged on the spine, turned by --turn (0 to 1) */
+.book-leaf {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transform: rotateY(0deg);
+}
+/* only the leaf in hand gets its own compositor layer */
+.book-leaf.is-turning {
+  will-change: transform;
+}
+.book-base {
+  position: absolute;
+  top: 0;
+  width: 50%;
+}
+.book-base.book-paper-left {
+  left: 0;
+}
+.book-base.book-paper-right {
+  left: 50%;
+}
+/* pages are fixed-size boxes: keep their layout and paint from leaking into the rest of the page */
+.book-paper:not(.book-paper-single) {
+  contain: layout paint style;
+}
+.book-leaf-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.book-leaf-back {
+  transform: rotateY(180deg);
+}
+.book-leaf-shade {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.book-leaf-shade-front {
+  background: linear-gradient(to left, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0.2));
+}
+.book-leaf-shade-back {
+  background: linear-gradient(to right, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0.2));
+}
+/* silk ribbons hanging from the top edge, one per chapter */
+.book-ribbon {
+  position: relative;
+  width: 22px;
+  height: 34px;
+  border-radius: 2px 2px 0 0;
+  background: #3c4a41;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+  transition: height 400ms cubic-bezier(0.22, 1, 0.36, 1), background-color 400ms ease;
+  transform: translateZ(4px);
+}
+.book-ribbon span {
+  display: block;
+  padding-top: 6px;
+  font-family: var(--font-engraved), Georgia, serif;
+  font-size: 9px;
+  color: rgb(234 227 210 / 0.75);
+}
+.book-ribbon:hover {
+  height: 44px;
+}
+.book-ribbon.is-read {
+  background: #5a3a1c;
+}
+.book-ribbon.is-current {
+  height: 54px;
+  background: #b66a24;
+}
+/* small italic notes in the page margins */
+.page-note {
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  font-size: 0.95rem;
+  color: rgb(234 227 210 / 0.5);
+}
+/* words written one at a time in wet ink that dries (Written.tsx): no blur, just a pen stroke */
+.word-write {
+  display: inline-block;
+  animation: write-word 520ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+.word-wait {
+  display: inline-block;
+  opacity: 0;
+}
+@keyframes write-word {
+  0% { opacity: 0; clip-path: inset(-20% 100% -20% 0); color: #f2b65c; }
+  55% { opacity: 1; color: #f0c27a; }
+  100% { opacity: 1; clip-path: inset(-20% -10% -20% 0); }
+}
+/* a dotted rule ruled across the page after the word before it */
+.rule-draw {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rule-draw.is-drawn {
+  transform: none;
+}
+/* the wax seal pressed onto the entry */
+.seal-press {
+  animation: seal-press 900ms cubic-bezier(0.22, 1.5, 0.36, 1) 1700ms both;
+}
+@keyframes seal-press {
+  from { opacity: 0; transform: scale(1.8) rotate(-30deg); }
+  to { opacity: 0.95; transform: scale(1) rotate(-12deg); }
+}
+/* a rubber stamp slammed across the séance */
+.revoked-stamp {
+  padding: 6px 14px;
+  border: 3px double rgb(234 227 210 / 0.7);
+  border-radius: 6px;
+  font-family: var(--font-engraved), Georgia, serif;
+  font-size: 1.4rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(234 227 210 / 0.75);
+  mix-blend-mode: screen;
+  animation: stamp 500ms cubic-bezier(0.22, 1.6, 0.36, 1) 1400ms both;
+}
+@keyframes stamp {
+  from { opacity: 0; transform: translateY(-50%) scale(2.2) rotate(-18deg); }
+  to { opacity: 1; transform: translateY(-50%) scale(1) rotate(-12deg); }
+}
+
+/* ---------- Things that notice you (components/spooky) ---------- */
+/* Jack-o'-lantern: flickering inner light, flaring as the pointer comes near (--near) */
+.jack {
+  overflow: visible;
+}
+.jack-halo {
+  opacity: calc(0.45 + var(--near, 0) * 0.55);
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(calc(0.85 + var(--near, 0) * 0.3));
+  transition: opacity 300ms ease, transform 300ms ease;
+}
+.jack-face {
+  animation: jack-flicker 2.3s steps(1) infinite;
+}
+@keyframes jack-flicker {
+  0%, 100% { opacity: 1; }
+  22% { opacity: 0.82; }
+  27% { opacity: 1; }
+  58% { opacity: 0.9; }
+  61% { opacity: 0.74; }
+  64% { opacity: 1; }
+}
+.jack-spill {
+  opacity: calc(0.5 + var(--near, 0) * 0.5);
+}
+/* Bats hanging from a ledge, swaying; they scatter outward along --fx/--fy */
+.bat-hang {
+  transform-origin: 50% 0;
+  animation: bat-sway 3.4s ease-in-out infinite;
+}
+@keyframes bat-sway {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+}
+.bat-eye {
+  animation: bat-blink 5s steps(1) infinite;
+}
+@keyframes bat-blink {
+  0%, 94%, 100% { opacity: 1; }
+  95%, 97% { opacity: 0; }
+}
+.bat-flee {
+  animation: bat-flee 1.6s cubic-bezier(0.3, 0.1, 0.3, 1) both;
+}
+@keyframes bat-flee {
+  0% { opacity: 1; transform: translate(0, 6px) scale(0.7); }
+  20% { opacity: 1; transform: translate(calc(var(--fx) * 0.15), 18px) scale(1); }
+  100% { opacity: 0; transform: translate(var(--fx), var(--fy)) scale(0.6); }
+}
+/* A spider on its thread: drops --drop px when the visitor is still */
+.spider-thread {
+  width: 1px;
+  margin-left: 13px;
+  height: 0;
+  background: rgb(234 227 210 / 0.35);
+  transition: height 2.4s cubic-bezier(0.3, 0.1, 0.3, 1);
+}
+.spider-thread.is-down {
+  height: var(--drop, 180px);
+}
+.spider-body {
+  transform: translateY(-30px);
+  transition: transform 2.4s cubic-bezier(0.3, 0.1, 0.3, 1);
+}
+.spider-body.is-down {
+  transform: translateY(-2px);
+}
+.spider-thread:not(.is-down),
+.spider-body:not(.is-down) {
+  transition-duration: 450ms;
+}
+.spider-legs {
+  animation: spider-legs 0.5s steps(2) infinite;
+}
+.spider-body.is-down .spider-legs {
+  animation-duration: 2.8s;
+}
+@keyframes spider-legs {
+  50% { transform: scaleX(-1); }
+}
+
+/* ---------- Choices as candles (create page) ---------- */
+.choice {
+  transition: background-color 200ms ease;
+}
+.choice:hover {
+  background: radial-gradient(80% 120% at 10% 50%, rgb(var(--amber-rgb) / 0.08), transparent 70%);
+}
+.choice.is-chosen {
+  background: radial-gradient(90% 140% at 8% 50%, rgb(var(--amber-rgb) / 0.12), transparent 70%);
+}
+.choice.is-chosen.is-grave {
+  background: radial-gradient(90% 140% at 8% 50%, rgb(234 227 210 / 0.08), transparent 70%);
+}
+.choice.is-chosen .choice-title {
+  text-shadow: 0 0 18px rgb(var(--amber-rgb) / 0.35);
+}
+/* the stone's patch of ground: low mist and a little candlelight */
+.grave-plot::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: auto -10% 40px;
+  height: 140px;
+  background: radial-gradient(50% 50% at 50% 60%, rgb(200 214 196 / 0.1), transparent 70%);
+  animation: fog-roll 16s ease-in-out infinite alternate;
+}
+
+/* ---------- Built with: the creature's skeleton on a hook (Marionette.tsx) ---------- */
+.skel .bone {
+  fill: url(#skel-bone);
+  stroke: #1b1d17;
+  stroke-width: 0.7;
+  transition: fill 400ms ease, stroke 400ms ease;
+}
+/* The idle sway rotates the whole drawing on the compositor, so the physics can sleep. */
+.skel-sway {
+  transform-origin: 50% 0;
+  will-change: transform;
+  animation: skel-sway 7s ease-in-out infinite;
+}
+@keyframes skel-sway {
+  0%, 100% { transform: rotate(-1.1deg); }
+  50% { transform: rotate(1.1deg); }
+}
+.skel .rib {
+  fill: none;
+  stroke: #d9d4bd;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+}
+.skel .marrow {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.18);
+  stroke-width: 1;
+}
+.skel .socket {
+  fill: #040504;
+}
+.skel .crack,
+.skel .tooth-gaps {
+  fill: none;
+  stroke: #26281f;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+/* will-o'-wisps burning in the eye sockets */
+.skel .wisp {
+  fill: url(#skel-wisp);
+  animation: wisp-flicker 1.7s steps(1) infinite;
+}
+@keyframes wisp-flicker {
+  0%, 100% { opacity: 1; }
+  30% { opacity: 0.7; }
+  33% { opacity: 1; }
+  71% { opacity: 0.55; }
+  74% { opacity: 1; }
+}
+.skel .rope {
+  stroke: #6d6a55;
+  stroke-width: 2;
+  stroke-dasharray: 3 2;
+}
+/* the hinged jaw chatters when you come close, when grabbed, and when shattered */
+.skel .jaw {
+  transform-box: view-box;
+  transform-origin: 0px -31px;
+}
+.skel .jaw.chatter {
+  animation: jaw-chatter 0.16s steps(2) infinite;
+}
+@keyframes jaw-chatter {
+  0% { transform: rotate(0deg) translateY(0); }
+  50% { transform: rotate(-4deg) translateY(4px); }
+}
+.skel .heart {
+  fill: #7d1e1a;
+  stroke: #2a0c0a;
+  stroke-width: 0.8;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: heart-thump 1.1s ease-in-out infinite;
+}
+@keyframes heart-thump {
+  0%, 40%, 100% { transform: scale(1); }
+  15% { transform: scale(1.16); }
+  28% { transform: scale(1.04); }
+}
+.skel .shroud {
+  fill: rgb(214 214 196 / 0.07);
+  stroke: rgb(214 214 196 / 0.18);
+  stroke-width: 0.8;
+  transition: fill 400ms ease, stroke 400ms ease;
+}
+.skel .scar {
+  fill: #6b5a48;
+  stroke: #2a2018;
+  stroke-width: 0.8;
+}
+.skel .stitch {
+  fill: none;
+  stroke: #d8cfb8;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+.skel .nerve-line {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
+.skel .organ-glow {
+  fill: url(#skel-glow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 500ms ease;
+}
+.skel-bolt path {
+  fill: none;
+  stroke: #dde7ff;
+  stroke-width: 2.2;
+  filter: drop-shadow(0 0 6px #b8ccff);
+}
+/* the organ under discussion lights up */
+.skel.show-brain .brain-glow,
+.skel.show-voice .voice-glow,
+.skel.show-heart .heart-glow,
+.skel.show-scar .scar-glow,
+.skel.show-hands .hands-glow {
+  opacity: 0.75;
+  animation: organ-pulse 1.4s ease-in-out infinite;
+}
+@keyframes organ-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+}
+.skel.show-skeleton .bone {
+  fill: #f1d9a6;
+  stroke: #b8762a;
+}
+.skel.show-skeleton .rib {
+  stroke: #f1d9a6;
+}
+.skel.show-nerves .nerve-line {
+  stroke: #ffc56b;
+  stroke-width: 2.4;
+  animation: nerve-run 0.8s linear infinite;
+}
+@keyframes nerve-run {
+  to { stroke-dashoffset: -12; }
+}
+.skel.show-skin .shroud {
+  fill: rgb(234 210 160 / 0.22);
+  stroke: rgb(var(--amber-rgb) / 0.6);
+}
+.skel.show-scar .scar {
+  fill: #a0703f;
+}
+.skel [data-organ] {
+  cursor: inherit;
+}
+.skel-plate {
+  contain: layout paint;
+}
+.skel-shatter {
+  position: absolute;
+  bottom: 6px;
+  right: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid rgb(234 227 210 / 0.15);
+  background: rgb(18 26 21 / 0.8);
+  font-size: 12px;
+  color: #c4c9b8;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+.skel-shatter:hover {
+  color: #eae3d2;
+  border-color: rgb(var(--amber-rgb) / 0.6);
+}
+.anatomy-fact code {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.85em;
+  color: #eae3d2;
+}
+
+/* ---------- The ghost guide ---------- */
+/* Fliers sit at the viewport origin and travel along a CSS motion path set from JS */
+.ghost-flier {
+  position: fixed;
+  left: 0;
+  top: 0;
+  offset-path: path('M -200 -200 h 0.01');
+  offset-distance: 100%;
+  offset-rotate: 0deg;
+  offset-anchor: center;
+}
+.ghost-bob {
+  animation: ghost-bob 3.2s ease-in-out infinite;
+}
+@keyframes ghost-bob {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-8px) rotate(3deg); }
+}
+.ghost-sway {
+  animation: ghost-sway 0.9s ease-in-out infinite;
+}
+@keyframes ghost-sway {
+  0%, 100% { transform: rotate(-12deg) scale(1.04, 0.97); }
+  50% { transform: rotate(10deg) scale(0.97, 1.04); }
+}
+.ghost-shiver {
+  animation: ghost-shiver 0.12s linear infinite;
+}
+@keyframes ghost-shiver {
+  0%, 100% { transform: translate(0, 0) rotate(-2deg); }
+  50% { transform: translate(1.5px, -1px) rotate(2deg); }
+}
+.ghost-doze {
+  animation: ghost-doze 4.5s ease-in-out infinite;
+  opacity: 0.85;
+}
+@keyframes ghost-doze {
+  0%, 100% { transform: translateY(2px) rotate(-6deg); }
+  50% { transform: translateY(5px) rotate(-3deg); }
+}
+.ghost-zzz text {
+  animation: ghost-z 2.4s ease-out infinite;
+}
+.ghost-zzz text:nth-child(2) {
+  animation-delay: 1.2s;
+}
+@keyframes ghost-z {
+  0% { opacity: 0; transform: translate(0, 4px); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(6px, -10px); }
+}
+.ghost-quip {
+  animation: ghost-bubble 320ms cubic-bezier(0.22, 1.3, 0.36, 1) both;
+  transform-origin: bottom left;
+}
+.ghost-chip {
+  border-radius: 999px;
+  border: 1px solid rgb(234 227 210 / 0.18);
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #c4c9b8;
+  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+.ghost-chip:hover,
+.ghost-chip:focus-visible {
+  color: #eae3d2;
+  border-color: rgb(var(--amber-rgb) / 0.6);
+  background: rgb(var(--amber-rgb) / 0.08);
+}
+.ghost-bubble {
+  animation: ghost-bubble 420ms cubic-bezier(0.22, 1.3, 0.36, 1) both;
+  transform-origin: bottom left;
+}
+@keyframes ghost-bubble {
+  from { opacity: 0; transform: translateY(8px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Landing: light that travels with the reader ---------- */
+/* A line warms from moss-dark to bone as the reader's candle passes it (--lit, 0 to 1) */
+.carried-line {
+  color: color-mix(in oklab, #eae3d2 calc(var(--lit, 0) * 100%), #34433a);
+  text-shadow: 0 0 calc(var(--lit, 0) * 30px) rgb(var(--amber-rgb) / calc(var(--lit, 0) * 0.22));
+  transition: color 240ms linear, text-shadow 240ms linear;
+}
+.carried-line-last {
+  color: color-mix(in oklab, #e8a33d calc(var(--lit, 0) * 100%), #34433a);
+}
+/* A verdict pressed like a wax seal */
+.seal-in {
+  animation: seal-in 700ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+@keyframes seal-in {
+  from { opacity: 0; transform: scale(1.35) rotate(-4deg); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.typed-caret {
+  display: inline-block;
+  width: 0.55em;
+  height: 1.05em;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  background: rgb(var(--amber-rgb) / 0.85);
+  animation: caret 900ms steps(1) infinite;
+}
+@keyframes caret {
+  50% { opacity: 0; }
+}
+/* The final candle's light filling the section once it catches */
+.final-bloom {
+  background: radial-gradient(45% 55% at 50% 30%, rgb(var(--amber-rgb) / 0.16), transparent 70%);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 1800ms cubic-bezier(0.22, 1, 0.36, 1), transform 1800ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.final-bloom[data-lit='true'] {
+  opacity: 1;
+  transform: none;
+}
+
 /* Reduced motion: keep every state visible, remove the movement */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -183,6 +1058,15 @@
   .reveal {
     opacity: 1;
     transform: none;
+  }
+  .hero-light {
+    transition: none;
+  }
+  .hero-flame .animate-flicker {
+    animation: none;
+  }
+  .word-wait {
+    opacity: 1;
   }
 }
 
@@ -201,7 +1085,7 @@ html[data-knocked] main {
   75% { transform: translateX(2px) rotate(0.3deg); }
 }
 
-/* Cormorant's old-style figures make "0" read as "o" and "1" as "I": use lining figures */
+/* Display figures stay lining where the face has them, so token numbers read cleanly */
 .font-display,
 h1,
 h2,
@@ -210,6 +1094,7 @@ h3 {
 }
 
 /* Embedded in the /demo split view: no site chrome */
+html[data-embedded] [data-ghost-guide],
 html[data-embedded] [data-site-header],
 html[data-embedded] [data-site-footer] {
   display: none;

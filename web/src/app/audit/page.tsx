@@ -15,6 +15,8 @@ import { Skull } from "@/components/svg/Skull";
 import { CrystalBall } from "@/components/svg/CrystalBall";
 import { X } from "@/components/svg/X";
 import { Book } from "@/components/svg/Book";
+import { JackOLantern } from "@/components/spooky/JackOLantern";
+import { Spider } from "@/components/spooky/Spider";
 
 interface AuditEvent {
   id: string;
@@ -31,6 +33,9 @@ export default function AuditLogPage() {
   const publicClient = usePublicClient({ chainId: chain.id });
   
   const [events, setEvents] = useState<AuditEvent[]>([]);
+  // A failed read (e.g. a rate-limited RPC) is not an empty book
+  const [readError, setReadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [filterType, setFilterType] = useState<string>("all");
   const [filterTokenId, setFilterTokenId] = useState<string>("");
@@ -50,82 +55,20 @@ export default function AuditLogPage() {
         const fromBlock = getDeployBlock();
         const toBlock = await client.getBlockNumber();
 
-        const [mints, heartbeats, attestations, stateChanges, passMints, passRevokes] =
-          await Promise.all([
-            pagedLogs(
-              (from, to) =>
-                client.getContractEvents({
-                  address: CONSENT_TOKEN_ADDRESS,
-                  abi: consentTokenAbi,
-                  eventName: "Transfer",
-                  args: { from: "0x0000000000000000000000000000000000000000" },
-                  fromBlock: from,
-                  toBlock: to,
-                }),
-              fromBlock,
-              toBlock
-            ),
-            pagedLogs(
-              (from, to) =>
-                client.getContractEvents({
-                  address: CONSENT_TOKEN_ADDRESS,
-                  abi: consentTokenAbi,
-                  eventName: "Heartbeat",
-                  fromBlock: from,
-                  toBlock: to,
-                }),
-              fromBlock,
-              toBlock
-            ),
-            pagedLogs(
-              (from, to) =>
-                client.getContractEvents({
-                  address: CONSENT_TOKEN_ADDRESS,
-                  abi: consentTokenAbi,
-                  eventName: "DeathAttestation",
-                  fromBlock: from,
-                  toBlock: to,
-                }),
-              fromBlock,
-              toBlock
-            ),
-            pagedLogs(
-              (from, to) =>
-                client.getContractEvents({
-                  address: CONSENT_TOKEN_ADDRESS,
-                  abi: consentTokenAbi,
-                  eventName: "StateChanged",
-                  fromBlock: from,
-                  toBlock: to,
-                }),
-              fromBlock,
-              toBlock
-            ),
-            pagedLogs(
-              (from, to) =>
-                client.getContractEvents({
-                  address: SUMMONING_PASS_ADDRESS,
-                  abi: summoningPassAbi,
-                  eventName: "PassMinted",
-                  fromBlock: from,
-                  toBlock: to,
-                }),
-              fromBlock,
-              toBlock
-            ),
-            pagedLogs(
-              (from, to) =>
-                client.getContractEvents({
-                  address: SUMMONING_PASS_ADDRESS,
-                  abi: summoningPassAbi,
-                  eventName: "PassRevoked",
-                  fromBlock: from,
-                  toBlock: to,
-                }),
-              fromBlock,
-              toBlock
-            ),
-          ]);
+        // Two queries (every event of each contract), not one per event type: fewer requests for
+        // public RPCs to rate-limit. Split by event name afterwards.
+        const [ctLogs, spLogs] = await Promise.all([
+          pagedLogs((from, to) => client.getContractEvents({ address: CONSENT_TOKEN_ADDRESS, abi: consentTokenAbi, fromBlock: from, toBlock: to }), fromBlock, toBlock),
+          pagedLogs((from, to) => client.getContractEvents({ address: SUMMONING_PASS_ADDRESS, abi: summoningPassAbi, fromBlock: from, toBlock: to }), fromBlock, toBlock),
+        ]);
+        const ofCt = <N extends string>(name: N) => ctLogs.filter((l) => l.eventName === name) as any[];
+        const ofSp = <N extends string>(name: N) => spLogs.filter((l) => l.eventName === name) as any[];
+        const mints = ofCt("Transfer").filter((l) => BigInt(l.args.from) === 0n);
+        const heartbeats = ofCt("Heartbeat");
+        const attestations = ofCt("DeathAttestation");
+        const stateChanges = ofCt("StateChanged");
+        const passMints = ofSp("PassMinted");
+        const passRevokes = ofSp("PassRevoked");
 
         type Raw = {
           type: AuditEvent["type"];
@@ -194,14 +137,16 @@ export default function AuditLogPage() {
           })),
         ];
 
-        // One block lookup per distinct block for timestamps
-        const blockNumbers = Array.from(new Set(raw.map((e) => e.blockNumber)));
-        const blocks = await Promise.all(
-          blockNumbers.map((blockNumber) => client.getBlock({ blockNumber }))
-        );
-        const timeByBlock = new Map(
-          blocks.map((b) => [b.number, Number(b.timestamp) * 1000] as const)
-        );
+        // Times from two real blocks (deploy and latest), interpolated by block number. One lookup
+        // per event block was dozens of parallel requests, which public RPCs rate-limit; the page
+        // shows relative times ("about 23 hours ago") and links to Etherscan for the exact one.
+        const [first, last] = await Promise.all([
+          client.getBlock({ blockNumber: fromBlock }),
+          client.getBlock({ blockNumber: toBlock }),
+        ]);
+        const span = Number(last.number - first.number) || 1;
+        const msPerBlock = (Number(last.timestamp - first.timestamp) * 1000) / span;
+        const timeOf = (blockNumber: bigint) => Number(first.timestamp) * 1000 + Number(blockNumber - first.number) * msPerBlock;
 
         const allEvents: AuditEvent[] = raw.map((e) => ({
           id: `${e.transactionHash}-${e.logIndex}`,
@@ -209,22 +154,24 @@ export default function AuditLogPage() {
           tokenId: e.tokenId,
           passId: e.passId,
           blockNumber: e.blockNumber,
-          timestamp: timeByBlock.get(e.blockNumber) ?? 0,
+          timestamp: timeOf(e.blockNumber),
           transactionHash: e.transactionHash,
           details: e.details,
         }));
 
         allEvents.sort((a, b) => b.timestamp - a.timestamp);
         setEvents(allEvents);
+        setReadError(false);
       } catch (error) {
         console.error("Failed to fetch events:", error);
+        setReadError(true);
       } finally {
         setLoading(false);
       }
     }
 
     fetchEvents();
-  }, [publicClient, CONSENT_TOKEN_ADDRESS, SUMMONING_PASS_ADDRESS]);
+  }, [publicClient, CONSENT_TOKEN_ADDRESS, SUMMONING_PASS_ADDRESS, attempt]);
 
   const filteredEvents = events.filter((event) => {
     if (filterType !== "all" && event.type !== filterType) return false;
@@ -243,19 +190,19 @@ export default function AuditLogPage() {
     const d = e.details as Record<string, any>;
     switch (e.type) {
       case "ConsentCreated":
-        return <>Consent token <b>#{e.tokenId}</b> was written by {short(d.owner)}.</>;
+        return <>Consent token <b>#{e.tokenId}</b> was written by <span className="font-mono text-[0.62em] text-ash-200">{short(d.owner)}</span>.</>;
       case "Heartbeat":
         return <>Token <b>#{e.tokenId}</b> answered: still here.</>;
       case "DeathAttestation":
-        return <>Heir {short(d.heir)} lit candle <b>{d.attestations}</b> for token #{e.tokenId}.</>;
+        return <>Heir <span className="font-mono text-[0.62em] text-ash-200">{short(d.heir)}</span> lit candle <b>{d.attestations}</b> for token #{e.tokenId}.</>;
       case "StateChanged":
         return d.newState === "DECEASED"
           ? <>Token <b>#{e.tokenId}</b> came to rest. Its rules passed to the heirs.</>
           : <>Token #{e.tokenId} changed state.</>;
       case "PassMinted":
-        return <>Summoning pass <b>#{e.passId}</b> granted to {short(d.grantee)}, for <span className="capitalize">{d.scopes}</span>.</>;
+        return <>Summoning pass <b>#{e.passId}</b> granted to <span className="font-mono text-[0.62em] text-ash-200">{short(d.grantee)}</span>, for <span className="capitalize">{d.scopes}</span>.</>;
       case "PassRevoked":
-        return <>Pass <b>#{e.passId}</b> was revoked by {short(d.revoker)}. The voice went silent.</>;
+        return <>Pass <b>#{e.passId}</b> was revoked by <span className="font-mono text-[0.62em] text-ash-200">{short(d.revoker)}</span>. The voice went silent.</>;
       default:
         return <>{e.type}</>;
     }
@@ -293,7 +240,9 @@ export default function AuditLogPage() {
   const filtersOn = filterType !== "all" || !!filterTokenId || !!filterPassId;
 
   return (
-    <main className="container pb-28 pt-14">
+    <main className="container relative pb-28 pt-14">
+      <Spider className="right-[18%] hidden lg:block" drop={240} />
+      <JackOLantern className="absolute right-4 top-24 hidden h-24 w-28 lg:block" />
       <header className="max-w-3xl">
         <p className="eyebrow">Public record · Ethereum Sepolia</p>
         <h1 className="mt-5 text-display-xl text-bone">
@@ -352,6 +301,15 @@ export default function AuditLogPage() {
             <div key={i} className="h-20 animate-pulse rounded-xl border border-bone/[0.08] bg-ash-900" />
           ))}
         </div>
+      ) : readError && events.length === 0 ? (
+        <div className="mt-16 text-center" role="alert">
+          <Book className="mx-auto h-12 w-12 text-ash-600" />
+          <p className="mt-6 font-display text-3xl text-ash-200">The book would not open</p>
+          <p className="mt-3 text-sm text-ash-400">The public Sepolia node is busy. The record is safe on chain; try again in a moment.</p>
+          <button type="button" className="btn-primary mt-8" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </button>
+        </div>
       ) : filteredEvents.length === 0 ? (
         <div className="mt-16 text-center">
           <Book className="mx-auto h-12 w-12 text-ash-600" />
@@ -374,7 +332,7 @@ export default function AuditLogPage() {
               >
                 {icon(event.type)}
               </span>
-              <p className="font-display text-2xl leading-snug text-bone [&_b]:font-semibold">{sentence(event)}</p>
+              <p className="font-display text-2xl leading-snug text-bone [&_b]:font-normal [&_b]:italic">{sentence(event)}</p>
               <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ash-400">
                 <span>{formatDistanceToNow(event.timestamp, { addSuffix: true })}</span>
                 <span className="font-mono">block {event.blockNumber.toString()}</span>

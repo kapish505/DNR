@@ -83,7 +83,7 @@ function DemoContent() {
         </div>
       </section>
 
-      <div className="grid flex-1 gap-px overflow-hidden bg-bone/[0.08] lg:grid-cols-2">
+      <div className="grid grid-cols-1 flex-1 gap-px overflow-hidden bg-bone/[0.08] lg:grid-cols-2">
         {[
           { label: "The estate", who: "Heir view", src: `/estate/${tokenId}?demo=true` },
           { label: "The séance", who: "Grantee view", src: `/seance/${passId}?demo=true` },

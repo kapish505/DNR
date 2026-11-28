@@ -33,17 +33,31 @@ export async function pagedLogs<T>(
   const out: T[] = []
   let step = pageSize()
   let start = fromBlock
+  let throttled = 0
   while (start <= toBlock) {
     const end = start + step - 1n < toBlock ? start + step - 1n : toBlock
     try {
       out.push(...(await fetchRange(start, end)))
       start = end + 1n
+      throttled = 0
     } catch (error) {
+      // Rate limited: the range was fine, so wait and retry it (smaller ranges would only mean more requests)
+      if (isRateLimited(error) && throttled < 4) {
+        throttled++
+        await new Promise((r) => setTimeout(r, 800 * 2 ** throttled))
+        continue
+      }
       if (step <= MIN_PAGE) throw error
       step = step / 2n
     }
   }
   return out
+}
+
+function isRateLimited(error: unknown): boolean {
+  const e = error as { status?: number; code?: number; message?: string; details?: string; cause?: unknown }
+  const text = `${e?.message ?? ''} ${e?.details ?? ''}`
+  return e?.status === 429 || e?.code === 429 || /429|too many requests|rate limit/i.test(text) || (!!e?.cause && e.cause !== error && isRateLimited(e.cause))
 }
 
 export interface ChainStats {

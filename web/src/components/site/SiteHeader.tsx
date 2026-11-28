@@ -10,6 +10,7 @@ const NAV = [
   { href: "/#story", label: "The story" },
   { href: "/#how", label: "How it works" },
   { href: "/#builders", label: "For AI builders" },
+  { href: "/#built-with", label: "Built with" },
   { href: "/audit", label: "Book of the Dead" },
 ];
 
@@ -29,7 +30,7 @@ export function SiteHeader() {
       data-site-header
       className={cn(
         "fixed inset-x-0 top-0 z-50 border-b transition-colors duration-200",
-        scrolled ? "border-bone/[0.08] bg-stone" : "border-transparent"
+        scrolled ? "border-bone/[0.08] bg-stone/80 backdrop-blur-md" : "border-transparent"
       )}
     >
       <div className="container flex h-16 items-center justify-between gap-4">
@@ -40,7 +41,7 @@ export function SiteHeader() {
           onClick={() => window.dispatchEvent(new Event("dnr:knock"))}
         >
           <Mark className="h-7 w-7" />
-          <span className="hidden font-display text-lg font-semibold text-bone sm:inline">
+          <span className="hidden font-display text-xl text-bone sm:inline">
             Do Not Resurrect
           </span>
           <span className="sr-only sm:hidden">Do Not Resurrect, home</span>
@@ -51,7 +52,7 @@ export function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
-              className="text-sm text-ash-200 transition-colors duration-150 hover:text-bone"
+              className="nav-link text-sm text-ash-200 transition-colors duration-150 hover:text-bone"
             >
               {item.label}
             </Link>

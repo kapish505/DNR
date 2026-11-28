@@ -31,7 +31,7 @@ export function Candle({ lit, flameHeight = 1, className = '' }: CandleProps) {
           <stop offset="100%" stopColor="#E8A33D" stopOpacity="0" />
         </radialGradient>
         <linearGradient id={`wax-${id}`} x1="0" x2="1">
-          <stop offset="0%" stopColor="#BDB6AA" />
+          <stop offset="0%" stopColor="#C4C9B8" />
           <stop offset="45%" stopColor="#F3EFE8" />
           <stop offset="100%" stopColor="#A79F92" />
         </linearGradient>
@@ -53,7 +53,7 @@ export function Candle({ lit, flameHeight = 1, className = '' }: CandleProps) {
       <ellipse cx="30" cy="51" rx="12" ry="3" fill="#D8D1C4" />
 
       {/* Wick */}
-      <path d="M30 51c0-4 1-6 0-9" stroke="#1F1D1A" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+      <path d="M30 51c0-4 1-6 0-9" stroke="#16201A" strokeWidth="1.6" fill="none" strokeLinecap="round" />
 
       {lit ? (
         <g style={{ transformOrigin: '30px 42px', transform: `scaleY(${h})` }}>
@@ -69,14 +69,14 @@ export function Candle({ lit, flameHeight = 1, className = '' }: CandleProps) {
         <g aria-hidden="true">
           <path
             d="M30 40c-3-4 3-7 0-11s3-7 0-11"
-            stroke="#8C867C"
+            stroke="#93A58F"
             strokeWidth="1.4"
             fill="none"
             strokeLinecap="round"
             className="animate-smoke-rise"
             style={{ transformOrigin: '30px 40px' }}
           />
-          <circle cx="30" cy="42" r="1.4" fill="#4A4640" />
+          <circle cx="30" cy="42" r="1.4" fill="#3C4A41" />
         </g>
       )}
     </svg>

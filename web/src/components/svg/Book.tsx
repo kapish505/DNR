@@ -19,12 +19,12 @@ export function Book({ className = '' }: BookProps) {
       />
       <path
         d="M6 2V22"
-        stroke="#0B0B0D"
+        stroke="#0A0F0C"
         strokeWidth="1"
       />
-      <line x1="8" y1="6" x2="16" y2="6" stroke="#0B0B0D" strokeWidth="1" />
-      <line x1="8" y1="9" x2="16" y2="9" stroke="#0B0B0D" strokeWidth="1" />
-      <line x1="8" y1="12" x2="16" y2="12" stroke="#0B0B0D" strokeWidth="1" />
+      <line x1="8" y1="6" x2="16" y2="6" stroke="#0A0F0C" strokeWidth="1" />
+      <line x1="8" y1="9" x2="16" y2="9" stroke="#0A0F0C" strokeWidth="1" />
+      <line x1="8" y1="12" x2="16" y2="12" stroke="#0A0F0C" strokeWidth="1" />
     </svg>
   )
 }

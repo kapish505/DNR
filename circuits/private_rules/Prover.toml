@@ -1,0 +1,8 @@
+scopes = 7
+audience = 1
+purpose = 1
+salt = 12345
+commitment = "0x0"
+req_scopes = 3
+req_audience = 1
+req_purpose = 0

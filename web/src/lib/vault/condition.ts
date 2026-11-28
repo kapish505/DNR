@@ -83,3 +83,45 @@ export function storedConditionsMatch(
     String(c.parameters[2]).toLowerCase() === expected.parameters[2].toLowerCase()
   )
 }
+
+/**
+ * Spec 11: the rule for a token's sealed private rules:
+ *   ConsentToken.canReadRules(<consentTokenId>, <requester>) == true   (the owner or an heir)
+ */
+export function buildRulesCondition(consentToken: string, consentTokenId: string): KavachCondition {
+  return {
+    id: 1,
+    chain: VAULT_CHAIN,
+    method: 'canReadRules',
+    standardContractType: 'Custom',
+    contractAddress: getAddress(consentToken),
+    returnValueTest: { comparator: '==', value: 'true' },
+    parameters: [consentTokenId, ':userAddress'],
+    inputArrayType: ['uint256', 'address'],
+    outputType: 'bool',
+  }
+}
+
+/** True only if the stored rule is exactly buildRulesCondition for this token, with no owner */
+export function storedRulesConditionMatch(stored: StoredConditions | undefined, consentToken: string, consentTokenId: string): boolean {
+  if (!stored) return false
+  if ((stored.owner || '').toLowerCase() !== '0x0000000000000000000000000000000000000000') return false
+  if ((stored.aggregator || '').replace(/[()\s]/g, '') !== '[1]') return false
+  if (!Array.isArray(stored.conditions) || stored.conditions.length !== 1) return false
+  const expected = buildRulesCondition(consentToken, consentTokenId)
+  const c = stored.conditions[0] as Record<string, any>
+  return (
+    String(c.chain).toLowerCase() === expected.chain.toLowerCase() &&
+    c.method === expected.method &&
+    c.standardContractType === expected.standardContractType &&
+    String(c.contractAddress).toLowerCase() === expected.contractAddress.toLowerCase() &&
+    c.returnValueTest?.comparator === '==' &&
+    String(c.returnValueTest?.value) === 'true' &&
+    c.outputType === 'bool' &&
+    JSON.stringify(c.inputArrayType) === JSON.stringify(expected.inputArrayType) &&
+    Array.isArray(c.parameters) &&
+    c.parameters.length === 2 &&
+    String(c.parameters[0]) === consentTokenId &&
+    c.parameters[1] === ':userAddress'
+  )
+}

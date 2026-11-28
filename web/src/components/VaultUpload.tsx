@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useAccount, useSignMessage } from "wagmi";
 import { sealMemories } from "@/lib/vault/client";
 import { Check } from "@/components/svg/Check";
+import { friendlyError } from "@/lib/errors";
+import { useSetVaultIndex } from "@/hooks/useVaultIndex";
 
 interface VaultUploadProps {
   tokenId: bigint;
@@ -28,6 +30,8 @@ export function VaultUpload({ tokenId, scopes }: VaultUploadProps) {
   const textScopes = scopes.filter((s) => s === "text");
   const [text, setText] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  // Spec 12: point the chain at the new vault index on IPFS
+  const index = useSetVaultIndex();
 
   if (textScopes.length === 0) return null;
 
@@ -44,9 +48,10 @@ export function VaultUpload({ tokenId, scopes }: VaultUploadProps) {
         signMessage: (message) => signMessageAsync({ message }),
       });
       setStatus({ kind: "sealed", size: data.size, sha256: data.sha256 });
+      index.setVaultIndex(tokenId, data.indexCid);
       setText("");
     } catch (error) {
-      setStatus({ kind: "error", message: error instanceof Error ? error.message : "Sealing failed." });
+      setStatus({ kind: "error", message: friendlyError(error, "The memories could not be sealed. Try again.") });
     }
   };
 
@@ -84,8 +89,11 @@ export function VaultUpload({ tokenId, scopes }: VaultUploadProps) {
               <Check className="w-4 h-4" />
             </span>
             Sealed {status.size} bytes (sha256 {status.sha256.slice(0, 12)}…)
+            {(index.isPending || index.isConfirming) && " · recording its IPFS location on chain…"}
+            {index.isSuccess && " · its IPFS location is on chain"}
           </p>
         )}
+        {index.error && <p role="alert" className="text-bone">{friendlyError(index.error, "The vault's location could not be recorded on chain. Seal again to retry.")}</p>}
         {status.kind === "error" && (
           <p role="alert" className="text-bone">
             {status.message}

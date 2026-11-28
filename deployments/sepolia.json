@@ -1,11 +1,17 @@
 {
-  "network": "sepolia",
   "chainId": 11155111,
-  "timestamp": 1795295388,
-  "deployer": "0x8Fcf46291F12Ab11D5616A845f939d8c3dB0EdD5",
   "contracts": {
-    "ConsentToken": "0xD16844671A58F1c9324E30C2B2d3a9C4000f1E57",
-    "SummoningPass": "0xEcCcECbAa16938e2576B0593fb74abBeeB58082C"
+    "ConsentToken": "0x1e69794e742D031a1536c7d037bd303aA28DD510",
+    "EstateAccount": "0x68Cf6166bA0dF606ED99f7d74B77dDd264743A8d",
+    "PrivateRulesVerifier": "0x0A6fdeD21a9C9a3Afb7Ac43cB393ae4c28fD5Bb6",
+    "SummoningPass": "0xfC5E26304B5Bb76BfAF896818e5C85eC343C73ae"
   },
-  "notes": "SummoningPass redeployed at block 12184774 to add hasValidPass (vault condition). Previous SummoningPass 0x49C016d41Bc8834085b6Abb8f0bd0529E2574D28 is retired."
+  "deployer": "0x8Fcf46291F12Ab11D5616A845f939d8c3dB0EdD5",
+  "eas": {
+    "EAS": "0xC2679fBD37d54388Ce493F1DB75320D236e1815e",
+    "SchemaRegistry": "0x0a7E2Ff54e76B8E6659aedc9103FB21c038050D0",
+    "deathSchema": "0x348ad19b2a29d413940566fbba6698b8b7235aec471b4ca8723fa54f9bef96ae"
+  },
+  "network": "sepolia",
+  "timestamp": 1795765644
 }

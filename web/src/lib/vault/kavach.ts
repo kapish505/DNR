@@ -1,4 +1,4 @@
-import { buildVaultCondition, VAULT_AGGREGATOR } from './condition'
+import { buildVaultCondition, VAULT_AGGREGATOR, type KavachCondition } from './condition'
 
 /**
  * Lighthouse Kavach key custody. The vault key is split into 5 shards held by
@@ -42,17 +42,29 @@ export async function sealKey(params: {
   consentTokenId: string
   scope: string
 }): Promise<{ vaultId: string; masterKey: string }> {
+  return sealKeyUnder({
+    ownerAddress: params.ownerAddress,
+    signMessage: params.signMessage,
+    condition: buildVaultCondition(params.summoningPass, params.consentTokenId, params.scope),
+  })
+}
+
+/** Create a key and hand its shards to Kavach under one condition, with no owner */
+export async function sealKeyUnder(params: {
+  ownerAddress: string
+  signMessage: SignMessage
+  condition: KavachCondition
+}): Promise<{ vaultId: string; masterKey: string }> {
   const kavach = await loadKavach()
   const { masterKey, keyShards } = await kavach.generate()
   if (!masterKey || keyShards.length !== 5) throw new Error('Kavach key generation failed')
 
   const vaultId = newVaultId()
-  const condition = buildVaultCondition(params.summoningPass, params.consentTokenId, params.scope)
   const result = await kavach.accessControl(
     params.ownerAddress,
     vaultId,
     await kavachAuth(params.ownerAddress, params.signMessage),
-    [condition],
+    [params.condition],
     VAULT_AGGREGATOR,
     'evm',
     keyShards,

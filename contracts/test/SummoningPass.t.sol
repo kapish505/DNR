@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {ConsentToken} from "../src/ConsentToken.sol";
+import {IEAS} from "../src/interfaces/IEAS.sol";
 import {SummoningPass} from "../src/SummoningPass.sol";
 
 contract SummoningPassTest is Test {
@@ -51,8 +52,8 @@ contract SummoningPassTest is Test {
     );
 
     function setUp() public {
-        consentToken = new ConsentToken();
-        summoningPass = new SummoningPass(address(consentToken));
+        consentToken = new ConsentToken(IEAS(address(0)), bytes32(0));
+        summoningPass = new SummoningPass(address(consentToken), address(0), address(0), address(0));
         
         scopes.push("text");
         scopes.push("likeness");

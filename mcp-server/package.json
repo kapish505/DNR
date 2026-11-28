@@ -1,11 +1,27 @@
 {
-  "name": "@dnr/mcp-server",
+  "name": "do-not-resurrect-mcp",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
-  "description": "MCP server for Do Not Resurrect consent verification",
+  "description": "MCP server that lets any AI app ask \"may I imitate this person?\" before it does. Checks Do Not Resurrect consent on Ethereum.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ai-consent",
+    "griefbot",
+    "digital-afterlife",
+    "ethereum",
+    "kiro"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kapish505/DNR.git",
+    "directory": "mcp-server"
+  },
+  "homepage": "https://github.com/kapish505/DNR/tree/main/mcp-server#readme",
   "main": "dist/index.js",
   "bin": {
+    "do-not-resurrect-mcp": "dist/index.js",
     "dnr-mcp-server": "dist/index.js"
   },
   "scripts": {
@@ -16,11 +32,13 @@
     "test:ui": "vitest --ui",
     "lint": "eslint src --ext .ts",
     "clean": "rm -rf dist",
-    "generate-abis": "tsx scripts/generate-abis.ts"
+    "generate-abis": "tsx scripts/generate-abis.ts",
+    "prepublishOnly": "bun run build"
   },
   "dependencies": {
     "@lighthouse-web3/kavach": "0.2.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@noble/post-quantum": "0.7.1",
     "dotenv": "^16.4.0",
     "viem": "^2.21.0",
     "zod": "^3.23.0"
@@ -37,5 +55,12 @@
   },
   "engines": {
     "node": ">=18.0.0"
-  }
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "!dist/**/*.test.*",
+    "!dist/__tests__/**",
+    "README.md"
+  ]
 }

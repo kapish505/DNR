@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Headstone } from "@/components/svg/Headstone";
+import { JackOLantern } from "@/components/spooky/JackOLantern";
+import { Spider } from "@/components/spooky/Spider";
 import { SiteHeader } from "@/components/site/SiteHeader";
 
 export default function NotFound() {
@@ -12,7 +14,12 @@ export default function NotFound() {
     <>
       <SiteHeader />
       <main className="container flex min-h-[100svh] flex-col items-center justify-center gap-10 pt-16 text-center lg:flex-row lg:text-left">
-        <Headstone epitaph={["Here lies", shown, "", "It did not consent", "to be found"]} className="h-80 w-60 animate-rise" />
+        <Spider className="left-[30%]" drop={160} after={3000} />
+        <div className="relative">
+          <Headstone epitaph={["Here lies", shown, "", "It did not consent", "to be found"]} className="h-80 w-60 animate-rise" />
+          <JackOLantern className="absolute -left-12 bottom-1 z-20 h-16 w-20" />
+          <JackOLantern mood="gape" className="absolute -right-8 bottom-3 z-20 h-11 w-14" />
+        </div>
         <div className="max-w-md animate-rise" style={{ animationDelay: "200ms" }}>
           <p className="eyebrow">404 · not found</p>
           <h1 className="mt-4 text-display-lg text-bone">

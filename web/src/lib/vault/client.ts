@@ -33,12 +33,14 @@ export async function sealMemories(params: {
   summoningPass: string
   tokenId: string
   scope: string
-  text: string
+  /** Text memories, or raw bytes (spec 10: a voice sample) */
+  text?: string
+  bytes?: Uint8Array
   ownerAddress: string
   signMessage: SignMessage
   filename?: string
 }) {
-  const plaintext = new TextEncoder().encode(params.text)
+  const plaintext = params.bytes ?? new TextEncoder().encode(params.text ?? '')
   if (plaintext.length === 0) throw new Error('Nothing to seal')
 
   // 1. Key into Kavach under hasValidPass(:userAddress, token, scope), no owner
@@ -78,6 +80,17 @@ export async function openVault(params: {
   granteeAddress: string
   signMessage: SignMessage
 }): Promise<string> {
+  return new TextDecoder().decode(await openVaultBytes(params))
+}
+
+/** Open a vault and return the raw plaintext bytes (spec 10: the owner's voice sample) */
+export async function openVaultBytes(params: {
+  baseUrl?: string
+  passId: string
+  scope: string
+  granteeAddress: string
+  signMessage: SignMessage
+}): Promise<Uint8Array> {
   const base = params.baseUrl ?? ''
 
   // 1. Gate: single-use nonce, grantee signature, valid pass with this scope
@@ -100,6 +113,5 @@ export async function openVault(params: {
   // 3. Decrypt locally and check integrity
   const ciphertext = base64ToBytes(sealed.ciphertext)
   if ((await sha256Hex(ciphertext)) !== sealed.sha256) throw new Error('Sealed data failed its integrity check')
-  const plaintext = await decryptBytes(masterKey, base64ToBytes(sealed.iv), ciphertext)
-  return new TextDecoder().decode(plaintext)
+  return decryptBytes(masterKey, base64ToBytes(sealed.iv), ciphertext)
 }

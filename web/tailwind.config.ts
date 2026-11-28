@@ -12,23 +12,24 @@ const config: Config = {
     container: { center: true, padding: '1.25rem', screens: { '2xl': '1280px' } },
     extend: {
       colors: {
-        stone: '#0B0B0D',
-        bone: '#E7E1D6',
+        // Churchyard at night: yew-black ground, moss on stone, lichen, bone, one candle
+        stone: '#0A0F0C',
+        bone: '#EAE3D2',
         amber: '#E8A33D',
         ash: {
-          50: '#F3EFE8',
-          200: '#BDB6AA',
-          400: '#8C867C',
-          600: '#4A4640',
-          800: '#1F1D1A',
-          900: '#141312',
+          50: '#F4EFE2',
+          200: '#C4C9B8',
+          400: '#93A58F',
+          600: '#3C4A41',
+          800: '#1A241E',
+          900: '#121A15',
         },
         graveyard: {
-          bg: '#0B0B0D',
-          surface: '#141312',
-          text: '#E7E1D6',
-          muted: 'rgba(231, 225, 214, 0.62)',
-          border: '#2A2723',
+          bg: '#0A0F0C',
+          surface: '#121A15',
+          text: '#EAE3D2',
+          muted: '#93A58F',
+          border: '#25322A',
           accent: '#E8A33D',
         },
         // shadcn tokens, mapped to the palette in globals.css
@@ -53,15 +54,16 @@ const config: Config = {
       fontFamily: {
         sans: ['var(--font-body)', 'system-ui', 'sans-serif'],
         display: ['var(--font-display)', 'Georgia', 'serif'],
-        serif: ['var(--font-engraved)', 'Georgia', 'serif'],
+        serif: ['var(--font-display)', 'Georgia', 'serif'],
         engraved: ['var(--font-engraved)', 'Georgia', 'serif'],
         mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
       },
       fontSize: {
         // Display serif sizes for headlines only (Cormorant runs small, so these sit a step above the usual scale)
-        'display-xl': ['clamp(2.75rem, 6vw, 5rem)', { lineHeight: '1.02', letterSpacing: '-0.02em' }],
-        'display-lg': ['clamp(2.25rem, 4.5vw, 3.75rem)', { lineHeight: '1.05', letterSpacing: '-0.015em' }],
-        'display-md': ['clamp(1.75rem, 3vw, 2.5rem)', { lineHeight: '1.1', letterSpacing: '-0.01em' }],
+        // IM Fell runs small on the body and wants room: these sit larger than a modern serif would
+        'display-xl': ['clamp(3rem, 6.5vw, 6rem)', { lineHeight: '1', letterSpacing: '-0.015em' }],
+        'display-lg': ['clamp(2.5rem, 5vw, 4.5rem)', { lineHeight: '1.02', letterSpacing: '-0.01em' }],
+        'display-md': ['clamp(2rem, 3.4vw, 3rem)', { lineHeight: '1.06', letterSpacing: '-0.005em' }],
       },
       // One easing curve for every transition and entrance
       transitionTimingFunction: { quiet: 'cubic-bezier(0.22, 1, 0.36, 1)' },
