@@ -134,7 +134,7 @@ DNR is **consent infrastructure** for the AI afterlife economy.
 
 ### 1. MCP Standard Integration
 
-**What it is:** Model Context Protocol is the API standard for AI agents (backed by Anthropic).
+**What it is:** Model Context Protocol is the API standard for AI agents.
 
 **Why it matters:** Every AI app using MCP can plug into DNR with zero custom code.
 
@@ -286,7 +286,7 @@ DNR is **consent infrastructure** for the AI afterlife economy.
 1. **EU AI Act effective 2024:** First regulation requiring "informed consent" for AI-generated content
 2. **Character.ai 20M users:** Massive market for AI personas, zero consent framework
 3. **Condition-gated key custody:** Services like Lighthouse Kavach release keys based on on-chain state
-4. **MCP standard:** Anthropic launched MCP in 2023, giving us standard API for integration
+4. **MCP standard:** The open MCP standard gives us a universal API for AI integration
 5. **Blockchain maturity:** Ethereum Sepolia stable and easy to fund, wallet UX good (Privy)
 
 **The stars aligned in 2024-2025. This is the moment.**
@@ -295,7 +295,7 @@ DNR is **consent infrastructure** for the AI afterlife economy.
 
 ## Exit Strategy
 
-1. **Acquisition by AI company** (Meta, OpenAI, Anthropic) → $100M-$500M
+1. **Acquisition by AI company** (Meta, OpenAI, Google) → $100M-$500M
    - Rationale: Add consent layer to avoid regulation, own the infrastructure
 2. **Acquisition by estate planning platform** (Trust & Will) → $50M-$150M
    - Rationale: Upsell digital consent to existing customers
@@ -306,7 +306,7 @@ DNR is **consent infrastructure** for the AI afterlife economy.
 
 ## Contact
 
-- **Demo:** https://dnr.vercel.app
+- **Demo:** https://dnr-ten.vercel.app
 - **Deck:** [Coming soon]
 - **Email:** founder@dnr.example.com
 - **LinkedIn:** [Founder LinkedIn]

@@ -188,12 +188,6 @@ Applied `.kiro/steering/ui-theme.md` guidelines:
 **Kiro Feature**: Spec-generated test requirements ensured coverage of edge cases.
 
 ### Documentation
-- Created comprehensive status docs:
-  - `VAULT_STATUS.md` - Vault encryption/decryption architecture
-  - `UI_THEME_STATUS.md` - Design system and accessibility
-  - `SESSION_SUMMARY.md` - Implementation summary
-  - `REMAINING_WORK.md` - Deployment checklist
-  - `DEPLOYMENT_STATUS.md` - Post-deployment tasks
 - Updated `README.md`:
   - Added Frankenstein section (5 stitched parts)
   - Added "How We Used Kiro" with 4 concrete examples
@@ -201,11 +195,6 @@ Applied `.kiro/steering/ui-theme.md` guidelines:
   - Architecture diagram
 
 **Files**:
-- `VAULT_STATUS.md`
-- `UI_THEME_STATUS.md`
-- `SESSION_SUMMARY.md`
-- `REMAINING_WORK.md`
-- `DEPLOYMENT_STATUS.md`
 - `README.md`
 - `docs/DEVLOG.md` (this file)
 

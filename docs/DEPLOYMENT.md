@@ -53,7 +53,7 @@ Without these, the vault routes return 503 on Vercel instead of failing at rando
 | `NEXT_PUBLIC_DEPLOY_BLOCK` | `12222026` |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | from the Privy dashboard |
 | `PRIVY_APP_SECRET` | from the Privy dashboard |
-| `NEXT_PUBLIC_VAULTGATE_URL` | your Vercel URL, e.g. `https://dnr.vercel.app` |
+| `NEXT_PUBLIC_VAULTGATE_URL` | your Vercel URL, e.g. `https://dnr-ten.vercel.app` |
 | `NEXT_PUBLIC_BASE_URL` | same Vercel URL |
 | `SEANCE_SESSION_SECRET` | `openssl rand -hex 32`. **Required**: every instance must share it |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | from step 1 |

@@ -135,8 +135,8 @@ kiro, solidity, foundry, ethereum, sepolia, erc-721, erc-6551, ethereum-attestat
 
 ## "Try it out" links
 
-- YOUR-VERCEL-URL (your deployed site; dnr.vercel.app belongs to another project)
-- YOUR-VERCEL-URL/demo
+- https://dnr-ten.vercel.app
+- https://dnr-ten.vercel.app/demo
 - https://github.com/kapish505/DNR
 - https://www.npmjs.com/package/do-not-resurrect-mcp
 
@@ -187,7 +187,7 @@ Before submitting, commit and push everything. The repo on GitHub has only specs
 
 ## Working demo URL
 
-YOUR-VERCEL-URL
+https://dnr-ten.vercel.app
 
 ## Testing instructions
 

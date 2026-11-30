@@ -1,0 +1,124 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>DNR thumbnail</title>
+<style>
+  /* Devpost thumbnail, 3:2. Rendered by scripts/thumbnail/render.mjs. Site palette and self-hosted fonts. */
+  @font-face { font-family: Fell; src: url(../../src/app/fonts/im-fell-english.woff2) format("woff2"); }
+  @font-face { font-family: FellItalic; src: url(../../src/app/fonts/im-fell-english-italic.woff2) format("woff2"); }
+  @font-face { font-family: Hanken; src: url(../../src/app/fonts/hanken-grotesk.woff2) format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: Plex; src: url(../../src/app/fonts/ibm-plex-mono-400.woff2) format("woff2"); }
+  :root { --yew: #0A0F0C; --moss: #121A15; --lichen: #93A58F; --bone: #EAE3D2; --amber: #E8A33D; }
+  html, body { margin: 0; background: var(--yew); }
+  .frame {
+    position: relative; width: 1200px; height: 800px; overflow: hidden; background: var(--yew);
+    font-family: Hanken, sans-serif; color: var(--bone);
+  }
+  /* The only light: the candle */
+  .glow { position: absolute; inset: 0;
+    background:
+      radial-gradient(520px 520px at 300px 470px, rgba(232,163,61,.30), rgba(232,163,61,.10) 40%, transparent 72%),
+      radial-gradient(1100px 700px at 300px 480px, rgba(232,163,61,.07), transparent 70%); }
+  .moon { position: absolute; right: 56px; top: 44px; width: 92px; height: 92px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 38%, #d9d5c7, #9ea397 70%); opacity: .22; filter: blur(.4px); }
+  .fog { position: absolute; left: 0; right: 0; bottom: 0; height: 200px;
+    background: linear-gradient(to top, rgba(147,165,143,.16), rgba(147,165,143,.05) 45%, transparent); }
+  svg.scene { position: absolute; inset: 0; }
+  .text { position: absolute; left: 560px; right: 70px; top: 0; bottom: 130px; display: flex; flex-direction: column; justify-content: center; }
+  .eyebrow { font-family: Plex, monospace; font-size: 22px; letter-spacing: .14em; text-transform: uppercase; color: var(--lichen); }
+  h1 { margin: 22px 0 0; font-family: Fell, serif; font-weight: 400; font-size: 118px; line-height: .94; letter-spacing: -.01em; }
+  h1 .lit { color: var(--amber); text-shadow: 0 0 36px rgba(232,163,61,.45); }
+  .line { margin-top: 34px; font-family: FellItalic, serif; font-size: 38px; line-height: 1.2; color: var(--bone); opacity: .92; }
+  .foot { margin-top: 40px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .tag { font-size: 20px; font-weight: 600; color: var(--yew); background: var(--amber); padding: 8px 16px; border-radius: 999px; }
+  .tag.dim { color: var(--bone); background: transparent; border: 1.5px solid rgba(234,227,210,.35); font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="frame" id="frame">
+  <div class="glow"></div>
+  <div class="moon"></div>
+
+  <svg class="scene" viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="flame" cx="50%" cy="65%" r="60%">
+        <stop offset="0" stop-color="#FFF6DC" />
+        <stop offset=".35" stop-color="#FFD27A" />
+        <stop offset=".75" stop-color="#E8A33D" />
+        <stop offset="1" stop-color="#E8A33D" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient id="wax" x1="0" x2="1">
+        <stop offset="0" stop-color="#C9BFA9" />
+        <stop offset=".45" stop-color="#EAE3D2" />
+        <stop offset="1" stop-color="#A89F8A" />
+      </linearGradient>
+      <linearGradient id="stone" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stop-color="#1F2A23" />
+        <stop offset="1" stop-color="#121A15" />
+      </linearGradient>
+      <filter id="soft"><feGaussianBlur stdDeviation="6" /></filter>
+    </defs>
+
+    <!-- Far churchyard: fence and bare tree, lichen at low opacity -->
+    <g opacity=".22" stroke="#93A58F" fill="none" stroke-width="3" transform="translate(0 108)">
+      <path d="M0 640 H1200" />
+      <path d="M0 600 H1200" stroke-width="2" />
+      <g stroke-width="3">
+        <path d="M640 640 V560 l6 -14 6 14 V640" /><path d="M700 640 V560 l6 -14 6 14 V640" /><path d="M760 640 V560 l6 -14 6 14 V640" />
+        <path d="M820 640 V560 l6 -14 6 14 V640" /><path d="M880 640 V560 l6 -14 6 14 V640" /><path d="M940 640 V560 l6 -14 6 14 V640" />
+        <path d="M1000 640 V560 l6 -14 6 14 V640" /><path d="M1060 640 V560 l6 -14 6 14 V640" /><path d="M1120 640 V560 l6 -14 6 14 V640" />
+      </g>
+      <path d="M1110 600 C1105 520 1120 470 1140 430 M1128 455 C1150 440 1170 438 1190 430 M1118 500 C1095 485 1080 470 1070 450" />
+    </g>
+
+    <!-- Headstone behind the candle -->
+    <g transform="translate(0 60)">
+      <path d="M150 660 V330 Q150 230 300 230 Q450 230 450 330 V660 Z" fill="url(#stone)" stroke="#2A372E" stroke-width="3" />
+      <path d="M150 660 V330 Q150 230 300 230 Q450 230 450 330 V660" fill="none" stroke="rgba(232,163,61,.35)" stroke-width="2" />
+      <text x="300" y="300" text-anchor="middle" font-family="Fell" font-size="30" fill="#93A58F" opacity=".85">HERE RESTS</text>
+      <text x="300" y="336" text-anchor="middle" font-family="Fell" font-size="30" fill="#93A58F" opacity=".85">HER CONSENT</text>
+      <path d="M225 356 H375" stroke="#93A58F" stroke-opacity=".4" stroke-width="2" />
+      <!-- a crack and lichen -->
+      <path d="M430 470 l-14 22 8 10 -12 26" stroke="#0A0F0C" stroke-width="3" fill="none" />
+      <circle cx="180" cy="610" r="14" fill="#93A58F" opacity=".18" />
+      <circle cx="200" cy="628" r="9" fill="#93A58F" opacity=".14" />
+    </g>
+
+    <!-- Ground -->
+    <path d="M0 720 Q300 700 600 722 T1200 715 V800 H0 Z" fill="#0D1410" />
+
+    <!-- Candle on a dish, in front of the stone -->
+    <g transform="translate(300 60)">
+      <ellipse cx="0" cy="668" rx="96" ry="18" fill="#1A241E" stroke="rgba(232,163,61,.35)" stroke-width="2" />
+      <rect x="-34" y="470" width="68" height="196" rx="8" fill="url(#wax)" />
+      <ellipse cx="0" cy="470" rx="34" ry="9" fill="#F3EDDF" />
+      <path d="M-34 500 q8 22 0 52" stroke="#D8CFBA" stroke-width="8" fill="none" stroke-linecap="round" />
+      <path d="M0 470 V452" stroke="#2A2A2A" stroke-width="4" stroke-linecap="round" />
+      <!-- flame: halo, body, core -->
+      <ellipse cx="0" cy="418" rx="70" ry="90" fill="#E8A33D" opacity=".28" filter="url(#soft)" />
+      <path d="M0 340 C 26 380, 34 412, 22 438 C 14 454, -14 454, -22 438 C -34 412, -26 380, 0 340 Z" fill="url(#flame)" />
+      <path d="M0 392 C 9 410, 11 426, 6 438 C 3 444, -3 444, -6 438 C -11 426, -9 410, 0 392 Z" fill="#FFFBEF" />
+    </g>
+
+    <!-- Embers -->
+    <g fill="#E8A33D" transform="translate(0 60)">
+      <circle cx="342" cy="196" r="3" opacity=".8" /><circle cx="284" cy="262" r="2" opacity=".6" />
+      <circle cx="330" cy="214" r="2.5" opacity=".45" /><circle cx="296" cy="176" r="1.8" opacity=".3" />
+    </g>
+  </svg>
+
+  <div class="fog"></div>
+
+  <div class="text">
+    <div class="eyebrow">Consent for AI after death</div>
+    <h1>Do Not <span class="lit">Resurrect</span></h1>
+    <div class="line">Your rules on chain. Your heirs hold the pass. One revoke and the voice goes silent.</div>
+    <div class="foot">
+      <span class="tag">Built with Kiro</span>
+      <span class="tag dim">Ethereum Sepolia</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>

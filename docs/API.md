@@ -220,7 +220,7 @@ function getPassDetails(uint256 passId) external view returns (
 
 Next.js API routes under `web/src/app/api/vault/`. The gate stores and hands out **ciphertext only**; keys are held by Lighthouse Kavach and released only when `SummoningPass.hasValidPass(reader, token, keccak256(scope))` is true on-chain. Encryption and decryption happen on the client (`web/src/lib/vault/client.ts`). Design and trust model: [VAULT_DESIGN.md](VAULT_DESIGN.md).
 
-**Base URL**: your deployment (e.g. `https://dnr.vercel.app`) or `http://localhost:3000`.
+**Base URL**: your deployment (e.g. `https://dnr-ten.vercel.app`) or `http://localhost:3000`.
 
 ### `GET /api/vault/health`
 
